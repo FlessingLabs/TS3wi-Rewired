@@ -49,6 +49,7 @@ export default {
   'setup.badPassword': 'Passwort: 12–64 Zeichen aus Buchstaben, Ziffern, Punkt, Unterstrich, Bindestrich',
   'setup.passwordAlreadyTaken': 'Das Passwort wurde bereits abgeholt',
   'setup.passwordRequired': 'Das ServerQuery-Passwort fehlt',
+  'setup.controlLocked': 'Die Prozesssteuerung ist per TS3WI_LOCK_CONTROL_MODE fest auf „{mode}“ gesetzt und kann hier nicht geändert werden',
   'setup.dirRequired': 'Das TeamSpeak-Verzeichnis fehlt (oder Steuerung auf „keine“ stellen)',
   'setup.adminRequired': 'Es muss ein Administrator-Konto angelegt werden',
 

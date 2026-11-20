@@ -180,8 +180,21 @@ function defaultMailFrom(publicUrl) {
   }
 }
 
-/** Herkunft jedes Konfigurationswerts: 'file' | 'env' | 'default' (Pfad → Quelle). */
+/** Herkunft jedes Konfigurationswerts: 'file' | 'env' | 'default' | 'locked' (Pfad → Quelle). */
 export const configSource = {};
+
+/**
+ * Optionale Sperre der Prozesssteuerung (TS3WI_LOCK_CONTROL_MODE, z. B. "none"). Ist sie gesetzt,
+ * gilt dieser Modus immer – Datei/Assistent können ihn nicht ändern. Mit "none" führt das
+ * Webinterface keine Befehle auf dem Host aus; ein übernommenes Admin-Konto ist dann keine Shell.
+ * Eigene Befehle (Modus "custom") nur, wenn die Sperre ausdrücklich "custom" lautet.
+ */
+const LOCKABLE_MODES = ['script', 'systemd', 'docker', 'custom', 'none'];
+const lockRaw = env('TS3WI_LOCK_CONTROL_MODE');
+if (lockRaw && !LOCKABLE_MODES.includes(lockRaw)) {
+  throw new Error(`TS3WI_LOCK_CONTROL_MODE must be one of ${LOCKABLE_MODES.join(', ')} (got "${lockRaw}")`);
+}
+export const controlLock = lockRaw || null;
 
 function build() {
   const layers = [['file', readFileLayer()], ['env', readEnvLayer()], ['default', CONFIG_DEFAULTS]];
@@ -190,6 +203,14 @@ function build() {
     const { value, source } = pick(p, layers);
     setPath(out, p, value);
     configSource[p] = source;
+  }
+  if (controlLock) {
+    out.ts3.controlMode = controlLock;
+    configSource['ts3.controlMode'] = 'locked';
+    if (controlLock !== 'custom') {
+      out.ts3.customCmd = { start: '', stop: '', restart: '', status: '' };
+      for (const k of ['start', 'stop', 'restart', 'status']) configSource[`ts3.customCmd.${k}`] = 'locked';
+    }
   }
   // Abgeleitete Werte
   const inTs3 = (name) => (out.ts3.dir ? path.join(out.ts3.dir, name) : '');

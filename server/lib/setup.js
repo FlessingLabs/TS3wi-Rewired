@@ -16,7 +16,7 @@ import net from 'node:net';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { z } from 'zod';
-import { config, applyConfig, configSource, fileLayer, ROOT_DIR } from '../config.js';
+import { config, applyConfig, configSource, fileLayer, ROOT_DIR, controlLock } from '../config.js';
 import { HttpError } from './errors.js';
 import { hasUsers, createUser, getUser } from './users.js';
 import { getSettings, updateSettings } from './settings.js';
@@ -766,6 +766,13 @@ export async function applySetup({ language, timezone, config: draft = {}, admin
   const clean = draftSchema.parse(draft);
   if (clean.ts3?.query?.password === MASK) delete clean.ts3.query.password;
   if (clean.ts3?.startArgs) clean.ts3.startArgs = clean.ts3.startArgs.filter(Boolean);
+  if (controlLock && clean.ts3) {
+    // Gesperrte Prozesssteuerung: Modus und eigene Befehle sind nicht änderbar
+    if (clean.ts3.controlMode !== undefined && clean.ts3.controlMode !== controlLock) throw new HttpError(400, 'setup.controlLocked', { mode: controlLock });
+    if (controlLock !== 'custom' && clean.ts3.customCmd && Object.values(clean.ts3.customCmd).some(Boolean)) throw new HttpError(400, 'setup.controlLocked', { mode: controlLock });
+    delete clean.ts3.controlMode;
+    delete clean.ts3.customCmd;
+  }
   const merged = mergedTs3(clean);
   if (first) {
     if (!merged.query.password) throw new HttpError(400, 'setup.passwordRequired');
