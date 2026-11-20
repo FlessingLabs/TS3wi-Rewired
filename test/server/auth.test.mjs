@@ -70,7 +70,11 @@ describe('authentication', () => {
     expect(step1.body).toMatchObject({ mfaRequired: true });
     expect(step1.headers['set-cookie']).toBeUndefined();
     expect((await fresh.get('/api/auth/me')).status).toBe(401);
-    const wrong = await fresh.post('/api/auth/login/mfa').set('X-Requested-With', XHR).send({ ticket: step1.body.ticket, code: '123456' });
+    // Das MFA-Ticket darf nicht als Sitzungs-Cookie taugen (sonst wäre der zweite Faktor umgehbar)
+    const forged = await request(app).get('/api/auth/me').set('Cookie', `ts3wi_session=${step1.body.ticket}`);
+    expect(forged.status).toBe(401);
+    expect((await request(app).get('/api/users').set('Cookie', `ts3wi_session=${step1.body.ticket}`)).status).toBe(401);
+    const wrong =await fresh.post('/api/auth/login/mfa').set('X-Requested-With', XHR).send({ ticket: step1.body.ticket, code: '123456' });
     expect(wrong.status).toBe(401);
     const code = totp(setup.body.secret, Date.now() + 30000); // nächstes Fenster: sicher nicht vom Aktivieren verbraucht
     const step2 = await fresh.post('/api/auth/login/mfa').set('X-Requested-With', XHR).send({ ticket: step1.body.ticket, code });

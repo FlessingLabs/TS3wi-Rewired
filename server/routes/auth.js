@@ -42,7 +42,7 @@ const mfaLimiter = rateLimit({
   handler: (req, res) => res.status(429).json({ error: new HttpError(429, 'auth.rateLimited').localized(resolveLocale(req)), key: 'auth.rateLimited' }),
 });
 const MFA_TICKET_MINUTES = 5;
-const mfaTicket = (user) => jwt.sign({ sub: user.id, tv: user.tokenVersion || 0, purpose: 'mfa' }, config.jwtSecret, { expiresIn: `${MFA_TICKET_MINUTES}m` });
+const mfaTicket = (user) => jwt.sign({ sub: user.id, tv: user.tokenVersion || 0, purpose: 'mfa' }, config.jwtSecret, { expiresIn: `${MFA_TICKET_MINUTES}m`, algorithm: 'HS256' });
 
 const credentials = z.object({
   username: z.string().min(1).max(64),
@@ -78,7 +78,7 @@ router.post('/login/mfa', mfaLimiter, asyncHandler(async (req, res) => {
   const { ticket, code } = z.object({ ticket: z.string().max(1000), code: z.string().min(1).max(64) }).parse(req.body);
   let payload;
   try {
-    payload = jwt.verify(ticket, config.jwtSecret);
+    payload = jwt.verify(ticket, config.jwtSecret, { algorithms: ['HS256'] });
   } catch {
     throw new HttpError(401, 'auth.mfaTicketExpired');
   }
@@ -132,7 +132,7 @@ async function requirePassword(req, password) {
 function userFromMfaTicket(ticket) {
   let payload;
   try {
-    payload = jwt.verify(ticket, config.jwtSecret);
+    payload = jwt.verify(ticket, config.jwtSecret, { algorithms: ['HS256'] });
   } catch {
     throw new HttpError(401, 'auth.mfaTicketExpired');
   }

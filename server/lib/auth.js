@@ -8,9 +8,9 @@ export const COOKIE_NAME = 'ts3wi_session';
 
 export function issueSession(req, res, user) {
   const token = jwt.sign(
-    { sub: user.id, tv: user.tokenVersion || 0 },
+    { sub: user.id, tv: user.tokenVersion || 0, typ: 'session' },
     config.jwtSecret,
-    { expiresIn: `${config.sessionHours}h` },
+    { expiresIn: `${config.sessionHours}h`, algorithm: 'HS256' },
   );
   res.cookie(COOKIE_NAME, token, {
     httpOnly: true,
@@ -30,8 +30,14 @@ export function requireAuth(req, res, next) {
   if (!token) return next(new HttpError(401, 'errors.unauthorized'));
   let payload;
   try {
-    payload = jwt.verify(token, config.jwtSecret);
+    payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
   } catch {
+    return next(new HttpError(401, 'errors.sessionExpired'));
+  }
+  // Nur echte Sitzungstoken zulassen. Zweckgebundene Token wie das MFA-Ticket aus /login sind
+  // mit demselben Schlüssel signiert und dürfen nie als Sitzung gelten – sonst ließe sich der
+  // zweite Faktor umgehen, indem man das Ticket selbst als Sitzungs-Cookie setzt.
+  if (payload.typ !== 'session' || payload.purpose !== undefined) {
     return next(new HttpError(401, 'errors.sessionExpired'));
   }
   const user = getUser(payload.sub);
