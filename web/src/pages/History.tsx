@@ -35,6 +35,16 @@ export default function HistoryPage() {
     onSuccess: (d) => { toast.success(t('history.cleanupDone', { rows: d.result.removedRows, deleted: d.result.deletedIdentities, pruned: d.result.prunedIdentities })); qc.invalidateQueries({ queryKey: ['history'] }); },
     onError: (e) => toast.error(errorMessage(e)),
   });
+  const ipSetting = useMutation({
+    mutationFn: (storeIps: boolean) => api.put<{ ok: boolean; storeIps: boolean; strippedIps: number }>('/api/history/settings', { storeIps }),
+    onSuccess: (d) => { toast.success(d.strippedIps ? t('history.ipsStripped', { count: d.strippedIps }) : t('history.ipsSaved')); qc.invalidateQueries({ queryKey: ['history'] }); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const toggleIps = () => {
+    if (!s) return;
+    if (s.storeIps && !window.confirm(t('history.ipsDisableConfirm'))) return;
+    ipSetting.mutate(!s.storeIps);
+  };
 
   const s = summary.data;
 
@@ -138,6 +148,12 @@ export default function HistoryPage() {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-800 px-5 py-2 text-[11px] text-slate-500">
               <p className="flex-1">{t('history.retentionDetail', { days: s.retentionDays })}{s.lastCleanup && <> {t('history.lastCleanup', { when: formatRelative(s.lastCleanup.at) })}</>}</p>
               {can('history.manage') && <Button size="sm" variant="ghost" icon={Eraser} loading={cleanup.isPending} onClick={() => cleanup.mutate()}>{t('history.cleanupNow')}</Button>}
+            </div>
+          )}
+          {s && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-800 px-5 py-2 text-[11px] text-slate-500">
+              <p className="flex-1">{s.storeIps ? t('history.ipsOn') : t('history.ipsOff')}</p>
+              {can('system.manage') && <Button size="sm" variant="ghost" loading={ipSetting.isPending} onClick={toggleIps}>{s.storeIps ? t('history.ipsDisable') : t('history.ipsEnable')}</Button>}
             </div>
           )}
         </Card>

@@ -27,7 +27,7 @@ describe('history retention', () => {
   beforeAll(async () => {
     fs.mkdirSync(dir, { recursive: true });
     const { updateSettings } = await import('../../server/lib/settings.js');
-    await updateSettings({ historyRetentionDays: RETENTION });
+    await updateSettings({ historyRetentionDays: RETENTION, historyStoreIps: true });
     fs.writeFileSync(path.join(dir, 'identities.json'), JSON.stringify({ savedAt: now, identities: [
       identity('ActiveUser000000000000000000=', { lastSeen: youngT, nickname: 'Active' }),
       identity('StaleUser0000000000000000000=', { lastSeen: oldT, nickname: 'Stale' }),

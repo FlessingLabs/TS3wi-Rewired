@@ -4,7 +4,8 @@ import { asyncHandler, HttpError, listOrEmpty } from '../lib/errors.js';
 import { requireCap } from '../lib/auth.js';
 import { ts3, serializeClient } from '../lib/ts3.js';
 import { audit, listAudit } from '../lib/audit.js';
-import { addNote, deleteIdentity, deleteNote, getProfile, historySummary, listIdentities, findIdentityByCldbid, saveNow, cleanup } from '../lib/history.js';
+import { addNote, deleteIdentity, deleteNote, getProfile, historySummary, listIdentities, findIdentityByCldbid, saveNow, cleanup, storeIps } from '../lib/history.js';
+import { updateSettings } from '../lib/settings.js';
 
 const router = Router();
 
@@ -34,6 +35,16 @@ router.post('/cleanup', requireCap('history.manage'), asyncHandler(async (req, r
   const result = await cleanup({ trigger: 'manual' });
   audit(req, 'history.cleanup', { removedRows: result.removedRows, removedFiles: result.removedFiles, deletedIdentities: result.deletedIdentities, prunedIdentities: result.prunedIdentities });
   res.json({ ok: true, result });
+}));
+
+/** Speichern von Client-IP-Adressen ein-/ausschalten (nur Admins). Beim Abschalten werden alle gespeicherten IPs sofort gelöscht. */
+router.put('/settings', requireCap('system.manage'), asyncHandler(async (req, res) => {
+  const body = z.object({ storeIps: z.boolean() }).parse(req.body);
+  await updateSettings({ historyStoreIps: body.storeIps });
+  let strippedIps = 0;
+  if (!body.storeIps) strippedIps = (await cleanup({ trigger: 'manual' })).strippedIps || 0;
+  audit(req, 'history.settings', { storeIps: body.storeIps, strippedIps });
+  res.json({ ok: true, storeIps: storeIps(), strippedIps });
 }));
 
 /** Profil über die Datenbank-ID auflösen (z. B. aus Beschwerden). */

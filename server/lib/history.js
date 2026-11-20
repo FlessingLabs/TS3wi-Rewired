@@ -158,7 +158,7 @@ function clientFields(c) {
     uid: c.uniqueIdentifier || c.uid,
     cldbid: c.databaseId != null ? String(c.databaseId) : null,
     nickname: c.nickname,
-    ip: c.connectionClientIp || c.ip || '',
+    ip: storeIps() ? (c.connectionClientIp || c.ip || '') : '',
     country: c.country || '',
     version: c.version || '',
     platform: c.platform || '',
@@ -308,6 +308,56 @@ export async function stopHistory() {
   await flush();
 }
 
+/** Werden Client-IP-Adressen gespeichert? (Einstellung historyStoreIps, Standard: nein) */
+export function storeIps() {
+  return getSettings().historyStoreIps === true;
+}
+
+/**
+ * Entfernt alle gespeicherten IP-Adressen (Identitäten, offene Sitzungen, Sitzungsdateien).
+ * Läuft bei jedem Aufräumen, solange das Speichern abgeschaltet ist – auch für Altbestände.
+ */
+async function stripStoredIps() {
+  let stripped = 0;
+  for (const id of identities.values()) {
+    const n = Object.keys(id.ips || {}).length;
+    if (n) { id.ips = {}; stripped += n; dirty = true; }
+  }
+  for (const s of open.values()) {
+    if (s.ip) { s.ip = ''; stripped += 1; dirty = true; }
+  }
+  const files = await fsp.readdir(dir).catch(() => []);
+  for (const f of files) {
+    if (!/^sessions-\d{4}-\d{2}\.jsonl$/.test(f)) continue;
+    const file = path.join(dir, f);
+    // Lesen und Schreiben in der appendQueue, damit parallel angehängte Zeilen nicht verloren gehen
+    await (appendQueue = appendQueue.then(async () => {
+      const text = await fsp.readFile(file, 'utf8').catch(() => '');
+      if (!/"ip":"[^"]/.test(text)) return;
+      let changed = 0;
+      const out = text.split('\n').filter(Boolean).map((line) => {
+        try {
+          const row = JSON.parse(line);
+          if (row.ip) { row.ip = ''; changed += 1; }
+          return JSON.stringify(row);
+        } catch { return line; }
+      });
+      if (changed) {
+        await writeTextAtomic(file, `${out.join('\n')}\n`);
+        stripped += changed;
+      }
+    }).catch((e) => console.warn('[history] stripping IPs failed:', e.message)));
+  }
+  if (dirty) await flush();
+  return stripped;
+}
+
+async function writeTextAtomic(file, text) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  await fsp.writeFile(tmp, text);
+  await fsp.rename(tmp, file);
+}
+
 export function retentionDays() {
   return Math.max(30, Number(getSettings().historyRetentionDays) || 365);
 }
@@ -389,6 +439,7 @@ async function runCleanup({ now = Date.now(), trigger = 'schedule' } = {}) {
   }
   if (result.deletedIdentities || result.prunedIdentities) dirty = true;
   await flush();
+  result.strippedIps = storeIps() ? 0 : await stripStoredIps();
   lastCleanup = result;
   return result;
 }
@@ -464,6 +515,7 @@ export async function historySummary() {
     newIdentitiesWeek: newIdentities,
     top,
     retentionDays: retentionDays(),
+    storeIps: storeIps(),
     lastCleanup,
   };
 }

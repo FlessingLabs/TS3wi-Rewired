@@ -60,6 +60,8 @@ export const DEFAULT_SETTINGS = {
   },
   statsRetentionDays: 90,
   historyRetentionDays: 365,
+  // IP-Adressen der Clients im Verlauf speichern? Standard aus (Datenschutz); live sichtbar bleiben sie trotzdem.
+  historyStoreIps: false,
   roleCapabilities: null, // null = Standardwerte aus lib/capabilities.js
 };
 

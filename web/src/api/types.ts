@@ -546,6 +546,7 @@ export interface HistorySummary {
   newIdentitiesWeek: number;
   top: { uid: string; nickname: string; onlineSec: number; online: boolean; country: string }[];
   retentionDays: number;
+  storeIps: boolean;
   lastCleanup: HistoryCleanupResult | null;
 }
 export interface HistoryCleanupResult { at: string; trigger: string; cutoff: string; keepDays: number; removedFiles: number; removedRows: number; deletedIdentities: number; prunedIdentities: number; prunedVariants: number }
