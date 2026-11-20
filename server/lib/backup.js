@@ -4,7 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { ZipArchive } from 'archiver';
-import extract from 'extract-zip';
+import { safeExtract } from './safeunzip.js';
 import { config } from '../config.js';
 import { HttpError } from './errors.js';
 import { controlServer, getProcessStatus } from './process.js';
@@ -425,7 +425,7 @@ export async function restoreBackup(id, { username = 'system' } = {}) {
   watchdog.hold();
   try {
     log(ts('backup.log.extract', { id }));
-    await extract(zipPath, { dir: tmp });
+    await safeExtract(zipPath, { dir: tmp });
     const hasDb = fs.existsSync(path.join(tmp, 'ts3server.sqlitedb'));
     const hasFiles = fs.existsSync(path.join(tmp, 'files'));
     if (!hasDb && !hasFiles) throw new HttpError(400, 'backup.emptyArchive');
