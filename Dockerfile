@@ -44,6 +44,7 @@ ENV NODE_ENV=production \
 USER ts3web
 EXPOSE 8088
 VOLUME ["/data", "/backups"]
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD curl -fsS "http://127.0.0.1:${PORT}/api/health" || exit 1
+# HOST may bind a single address (e.g. HOST=192.168.10.59 with network_mode host) – probe that one, not always 127.0.0.1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD h="${HOST:-127.0.0.1}"; case "$h" in 0.0.0.0|::|"") h=127.0.0.1;; *:*) h="[$h]";; esac; curl -fsS "http://$h:${PORT}/api/health" || exit 1
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "server/index.js"]

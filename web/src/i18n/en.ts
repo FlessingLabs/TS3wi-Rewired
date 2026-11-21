@@ -594,6 +594,15 @@ const en: Record<keyof typeof de, string> = {
 
   // Statistics
   'stats.title': 'Statistics',
+  'switcher.label': 'Switch virtual server',
+  'switcher.title': 'Virtual server',
+  'switcher.offline': 'offline',
+  'switcher.hint': 'The switch applies to the whole web interface. History and statistics are kept per server.',
+  'switcher.switched': 'Switched to {name}',
+  'stats.scope.all': 'All servers',
+  'stats.scope.label': 'Server',
+  'stats.scope.allHint': 'Overview: clients and traffic of all virtual servers. Ping, packet loss and channels are only available per server.',
+  'stats.scope.otherHint': 'This server is not selected right now: only its clients are recorded. Ping, traffic and channels are recorded while it is selected.',
   'stats.description': 'Sampled every minute · time zone {tz} · {samples} samples in range',
   'stats.range.6h': '6 hours',
   'stats.range.24h': '24 hours',

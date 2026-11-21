@@ -4,7 +4,7 @@ import { clsx } from 'clsx';
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Activity, ArrowDownToLine, ArrowUpFromLine, BarChart3, Clock, Users, Wifi } from 'lucide-react';
 import { api } from '../api/client';
-import type { StatsPoint, StatsResponse } from '../api/types';
+import type { ServerStatus, StatsPoint, StatsResponse } from '../api/types';
 import { formatBytes, formatDate, formatDayMonth, formatTime, weekdayNames } from '../lib/format';
 import { useT } from '../i18n';
 import { Card, EmptyState, ErrorBox, FullPageSpinner, PageHeader, Stat } from '../components/ui';
@@ -21,7 +21,11 @@ export default function StatsPage() {
   const { t } = useT();
   const [range, setRange] = useState<'6h' | '24h' | '7d' | '30d'>('24h');
   const [heatDays, setHeatDays] = useState<(typeof HEAT_DAYS)[number]>(30);
-  const q = useQuery({ queryKey: ['stats', range, heatDays], queryFn: () => api.get<StatsResponse>(`/api/stats?range=${range}&heatmapDays=${heatDays}`), refetchInterval: 60000 });
+  const [scope, setScope] = useState<string>(''); // '' = ausgewählter Server, 'all' = alle, sonst Server-ID
+  const status = useQuery({ queryKey: ['status'], queryFn: () => api.get<ServerStatus>('/api/server/status'), refetchInterval: 10000 });
+  const servers = status.data?.servers ?? [];
+  const selectedSid = status.data?.current?.virtualserverId != null ? String(status.data.current.virtualserverId) : '';
+  const q = useQuery({ queryKey: ['stats', range, heatDays, scope], queryFn: () => api.get<StatsResponse>(`/api/stats?range=${range}&heatmapDays=${heatDays}${scope ? `&scope=${scope}` : ''}`), refetchInterval: 60000 });
 
   const tickFmt = useMemo(() => {
     const short = range === '6h' || range === '24h';
@@ -37,9 +41,19 @@ export default function StatsPage() {
   return (
     <div>
       <PageHeader title={t('stats.title')} description={t('stats.description', { tz: d.timezone, samples: s.samples })}
-        actions={<div className="flex gap-1 rounded-lg border border-slate-800 bg-slate-900/60 p-1">
-          {RANGES.map((key) => <button key={key} onClick={() => setRange(key)} className={clsx('rounded-md px-3 py-1.5 text-sm font-medium transition', range === key ? 'bg-indigo-500/20 text-indigo-200' : 'text-slate-400 hover:text-slate-100')}>{t(`stats.range.${key}`)}</button>)}
+        actions={<div className="flex flex-wrap items-center gap-2">
+          {servers.length > 1 && (
+            <select className="input w-auto" aria-label={t('stats.scope.label')} value={scope || selectedSid} onChange={(e) => setScope(e.target.value)}>
+              <option value="all">{t('stats.scope.all')}</option>
+              {servers.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+            </select>
+          )}
+          <div className="flex gap-1 rounded-lg border border-slate-800 bg-slate-900/60 p-1">
+            {RANGES.map((key) => <button key={key} onClick={() => setRange(key)} className={clsx('rounded-md px-3 py-1.5 text-sm font-medium transition', range === key ? 'bg-indigo-500/20 text-indigo-200' : 'text-slate-400 hover:text-slate-100')}>{t(`stats.range.${key}`)}</button>)}
+          </div>
         </div>} />
+      {d.scope === 'all' && <p className="-mt-2 mb-4 text-xs text-slate-500">{t('stats.scope.allHint')}</p>}
+      {d.scope && d.scope !== 'all' && selectedSid && d.scope !== selectedSid && <p className="-mt-2 mb-4 text-xs text-slate-500">{t('stats.scope.otherHint')}</p>}
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Stat label={t('stats.clientsNow')} value={s.currentClients ?? '–'} sub={s.avgClients !== null ? t('stats.avgInRange', { avg: s.avgClients }) : undefined} icon={Users} tone="accent" />

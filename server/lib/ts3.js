@@ -27,6 +27,7 @@ export class TS3Manager extends EventEmitter {
     this.healthTimer = null;
     this.generation = 0; // steigt bei reconfigure/stop, damit späte connect()-Ergebnisse verworfen werden
     this.paused = false;
+    this.sid = null; // ID des aktuell ausgewählten virtuellen Servers
   }
 
   summary() {
@@ -42,6 +43,7 @@ export class TS3Manager extends EventEmitter {
       protocol: this.opts.protocol,
       username: this.opts.username,
       passwordSet: Boolean(this.opts.password),
+      sid: this.sid,
     };
   }
 
@@ -147,6 +149,16 @@ export class TS3Manager extends EventEmitter {
       });
       if (gen !== this.generation) { try { ts.forceQuit(); } catch { /* ignore */ } return; }
       if (this.opts.serverId) await ts.useBySid(String(this.opts.serverId));
+      // Welcher virtuelle Server ist ausgewählt? (Verlauf/Statistik werden je Server getrennt geführt)
+      try {
+        const who = await ts.whoami();
+        const sid = who?.virtualserverId != null ? String(who.virtualserverId) : null;
+        if (sid && sid !== '0' && sid !== this.sid) {
+          const prev = this.sid;
+          this.sid = sid;
+          this.emit('vserver', sid, prev);
+        }
+      } catch { /* ignore */ }
       await this.applyNickname(ts);
       if (gen !== this.generation) { try { ts.forceQuit(); } catch { /* ignore */ } return; }
       ts.on('error', (err) => {

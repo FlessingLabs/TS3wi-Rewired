@@ -1,7 +1,7 @@
 /**
  * Client-Historie: verfolgt Sitzungen, Nicknames, IPs und Kanalwechsel je Identität (UID).
  *
- * Datenhaltung in data/history/:
+ * Datenhaltung in data/history/vs<sid>/ (je virtuellem Server getrennt):
  *   identities.json        – ein Datensatz je UID (Nicknames, IPs, Länder, Summen, Notizen)
  *   open.json              – aktuell offene Sitzungen (überlebt einen Neustart des Webinterfaces)
  *   sessions-YYYY-MM.jsonl – abgeschlossene Sitzungen (append-only, monatsweise)
@@ -18,9 +18,13 @@ import { config } from '../config.js';
 import { ts3 } from './ts3.js';
 import { getSettings } from './settings.js';
 
-const dir = path.join(config.dataDir, 'history');
-const identitiesFile = path.join(dir, 'identities.json');
-const openFile = path.join(dir, 'open.json');
+const baseDir = path.join(config.dataDir, 'history');
+const LEGACY_FILE = /^(identities\.json|open\.json|(sessions|events)-\d{4}-\d{2}\.jsonl)$/;
+// Verzeichnis des aktuell ausgewählten virtuellen Servers (null = noch keiner bekannt)
+let dir = null;
+let identitiesFile = null;
+let openFile = null;
+let currentSid = null;
 const RECONCILE_MS = 60 * 1000;
 const FLUSH_MS = 5000;
 const MAX_NOTES = 200;
@@ -61,7 +65,7 @@ async function writeAtomic(file, data) {
 }
 
 async function flush({ rethrow = false } = {}) {
-  if (!dirty) return;
+  if (!dirty || !dir) return;
   dirty = false;
   try {
     await writeAtomic(identitiesFile, { savedAt: Date.now(), identities: [...identities.values()] });
@@ -91,6 +95,7 @@ function appendLine(file, row) {
 
 async function readJsonl(prefix, sinceMonth) {
   const rows = [];
+  if (!dir) return rows;
   const files = (await fsp.readdir(dir).catch(() => []))
     .filter((f) => f.startsWith(`${prefix}-`) && f.endsWith('.jsonl') && (!sinceMonth || f.slice(prefix.length + 1, prefix.length + 8) >= sinceMonth))
     .sort();
@@ -198,6 +203,7 @@ async function closeSession(clid, { at = Date.now(), reasonid = null, reasonmsg 
 /* ---------- Ereignisse ---------- */
 
 function onConnect(ev) {
+  if (!dir) return;
   const c = ev?.client;
   if (!c || Number(c.type) === 1) return;
   const f = clientFields(c);
@@ -206,6 +212,7 @@ function onConnect(ev) {
 }
 
 function onDisconnect(ev) {
+  if (!dir) return;
   const clid = String(ev?.event?.clid ?? ev?.client?.clid ?? '');
   if (!clid) return;
   const e = ev.event || {};
@@ -213,6 +220,7 @@ function onDisconnect(ev) {
 }
 
 function onMoved(ev) {
+  if (!dir) return;
   const c = ev?.client;
   if (!c) return;
   const clid = String(c.clid);
@@ -232,10 +240,12 @@ function onMoved(ev) {
 
 /** Abgleich mit der Clientliste: verpasste Verbindungen/Trennungen und Nickname-Wechsel nachtragen. */
 async function reconcile(initial = false) {
-  if (reconciling || !ts3.connected) return;
+  if (reconciling || !ts3.connected || !dir) return;
   reconciling = true;
+  const sid = currentSid;
   try {
     const list = await ts3.get().clientList({ clientType: 0 });
+    if (sid !== currentSid) return; // inzwischen auf einen anderen virtuellen Server gewechselt
     const now = Date.now();
     const seen = new Set();
     for (const c of list) {
@@ -265,6 +275,7 @@ async function reconcile(initial = false) {
       if (id) { id.lastSeen = now; dirty = true; }
     }
     for (const clid of [...open.keys()]) {
+      if (sid !== currentSid) return;
       if (!seen.has(clid)) await closeSession(clid, { at: initial ? (open.get(clid).lastSavedAt || now) : now, reasonid: initial ? null : 8 });
     }
   } catch (e) {
@@ -276,16 +287,68 @@ async function reconcile(initial = false) {
 
 /* ---------- Start / Aufräumen ---------- */
 
-export function startHistory() {
-  if (started) return;
-  started = true;
-  fs.mkdirSync(dir, { recursive: true });
+/** Bestand aus der Zeit vor der Trennung je Server (data/history/*) in das Serververzeichnis verschieben. */
+function migrateLegacy(target) {
+  let names = [];
+  try { names = fs.readdirSync(baseDir).filter((f) => LEGACY_FILE.test(f)); } catch { return; }
+  if (!names.length) return;
+  fs.mkdirSync(target, { recursive: true });
+  for (const f of names) {
+    const to = path.join(target, f);
+    if (fs.existsSync(to)) continue; // nie überschreiben
+    fs.renameSync(path.join(baseDir, f), to);
+  }
+  console.log(`[history] moved ${names.length} existing file(s) to ${target}`);
+}
+
+function saveSync() {
+  if (!dir) return;
+  for (const [file, data] of [[identitiesFile, { savedAt: Date.now(), identities: [...identities.values()] }], [openFile, { savedAt: Date.now(), sessions: [...open.values()] }]]) {
+    const tmp = `${file}.${process.pid}.sync.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(data));
+    fs.renameSync(tmp, file);
+  }
+  dirty = false;
+}
+
+/**
+ * Auf den Datenbestand eines anderen virtuellen Servers umschalten (synchron, damit keine
+ * Ereignisse des neuen Servers im Bestand des alten landen). Sitzungen des alten Servers bleiben
+ * in dessen open.json offen; beim Zurückwechseln gleicht reconcile(true) sie wie nach einem Neustart ab.
+ */
+function switchServer(sid) {
+  if (!sid || sid === currentSid) return;
+  try {
+    saveSync();
+  } catch (e) {
+    console.warn('[history] save before server switch failed:', e.message);
+  }
+  const target = path.join(baseDir, `vs${sid}`);
+  fs.mkdirSync(baseDir, { recursive: true });
+  try { migrateLegacy(target); } catch (e) { console.warn('[history] migration failed:', e.message); }
+  fs.mkdirSync(target, { recursive: true });
+  dir = target;
+  identitiesFile = path.join(dir, 'identities.json');
+  openFile = path.join(dir, 'open.json');
+  currentSid = sid;
   const saved = loadJson(identitiesFile, { identities: [] });
   identities = new Map((saved.identities || []).map((i) => [i.uid, { notes: [], ...i }]));
   const savedOpen = loadJson(openFile, { savedAt: 0, sessions: [] });
   // Beim letzten Lauf offene Sitzungen: Endzeitpunkt bestenfalls der letzte Speicherzeitpunkt
   open = new Map((savedOpen.sessions || []).map((s) => [s.clid, { ...s, lastSavedAt: savedOpen.savedAt || s.connectedAt }]));
+  dirty = false;
+}
 
+export function startHistory() {
+  if (started) return;
+  started = true;
+  fs.mkdirSync(baseDir, { recursive: true });
+
+  ts3.on('vserver', (sid, prev) => {
+    switchServer(sid);
+    if (prev) setTimeout(() => cleanup({ trigger: 'switch' }).catch((e) => console.warn('[history] cleanup failed:', e.message)), 5000).unref?.();
+  });
+  if (ts3.sid) switchServer(ts3.sid);
   ts3.on('raw', (name, ev) => {
     if (name === 'clientconnect') onConnect(ev);
     else if (name === 'clientdisconnect') onDisconnect(ev);
@@ -295,9 +358,6 @@ export function startHistory() {
     if (s.connected) setTimeout(() => reconcile(true), 1500).unref?.();
   });
   if (ts3.connected) setTimeout(() => reconcile(true), 1500).unref?.();
-  else if (open.size) {
-    // Query aktuell getrennt: Altlasten schließen, sobald wieder verbunden (siehe status-Handler)
-  }
   setInterval(() => reconcile(false), RECONCILE_MS).unref?.();
   setInterval(() => flush(), FLUSH_MS).unref?.();
   setInterval(() => cleanup().catch((e) => console.warn('[history] cleanup failed:', e.message)), 12 * 3600 * 1000).unref?.();

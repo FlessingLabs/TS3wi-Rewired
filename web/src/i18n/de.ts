@@ -595,6 +595,15 @@ const de = {
 
   // Statistiken
   'stats.title': 'Statistiken',
+  'switcher.label': 'Virtuellen Server wechseln',
+  'switcher.title': 'Virtueller Server',
+  'switcher.offline': 'offline',
+  'switcher.hint': 'Der Wechsel gilt für das ganze Webinterface. Verlauf und Statistik werden je Server getrennt geführt.',
+  'switcher.switched': 'Gewechselt zu {name}',
+  'stats.scope.all': 'Alle Server',
+  'stats.scope.label': 'Server',
+  'stats.scope.allHint': 'Gesamtansicht: Clients und Traffic aller virtuellen Server. Ping, Paketverlust und Kanäle gibt es nur je Server.',
+  'stats.scope.otherHint': 'Dieser Server ist gerade nicht ausgewählt: Für ihn werden nur die Clients erfasst. Ping, Traffic und Kanäle gibt es, solange er ausgewählt ist.',
   'stats.description': 'Erfasst jede Minute · Zeitzone {tz} · {samples} Messpunkte im Zeitraum',
   'stats.range.6h': '6 Stunden',
   'stats.range.24h': '24 Stunden',

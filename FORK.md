@@ -10,6 +10,10 @@ Fork von [dinh1405/ts3-Webinterface](https://github.com/dinh1405/ts3-Webinterfac
 | Sicherheit | **Backup-Restore:** `extract-zip` (Symlink-Path-Traversal, keine fehlerfreie Version) ersetzt durch `server/lib/safeunzip.js` (yauzl 3): nur reguläre Dateien/Ordner, Pfade im Zielordner, Größen-/Anzahl-Limits. |
 | Sicherheit | `npm audit fix` (body-parser, brace-expansion, ip-address, proxy-addr, qs, zod). Offen: minimatch (moderat) über archiver → readdir-glob, nicht über Benutzereingaben erreichbar. |
 | Sicherheit | **Sperre der Prozesssteuerung:** `TS3WI_LOCK_CONTROL_MODE=none` erzwingt den Modus unabhängig von Datei/Assistent; eigene Shell-Befehle sind dann unmöglich (ein gekapertes Admin-Konto ist keine Shell). |
+| Bedienung | **Server-Wechsler** in der Kopfleiste (Recht `settings.manage`): wechselt den virtuellen Server zur Laufzeit (`POST /api/server/virtualservers/:sid/use`, gespeichert in config.json, Verbindung wird neu aufgebaut). Gilt für das ganze Webinterface. |
+| Bedienung | **Verlauf je Server getrennt** (`data/history/vs<sid>/`); der Altbestand wandert beim ersten Start in den Ordner des ausgewählten Servers. |
+| Bedienung | **Statistik „Alle Server“**: jede Minute werden die Clients aller virtuellen Server (serverlist) und die Instanzsummen (hostinfo) mitgeschrieben; Sicht wählbar (`/api/stats?scope=all|<sid>`). Ping/Paketverlust/Kanäle gibt es nur für den ausgewählten Server. |
+| Betrieb | Docker-Healthcheck fragt die Adresse aus `HOST` ab (statt fest 127.0.0.1) – mit `HOST=<IP>` und Host-Netz sonst dauerhaft „unhealthy“. |
 | Datenschutz | **IP-Adressen** im Verlauf abschaltbar (`historyStoreIps`, **Standard: aus**); beim Abschalten werden gespeicherte IPs sofort gelöscht. Schalter auf der Verlaufsseite (nur Admins). |
 
 ## Empfohlener Betrieb
@@ -18,4 +22,4 @@ Fork von [dinh1405/ts3-Webinterface](https://github.com/dinh1405/ts3-Webinterfac
 - `TS3WI_LOCK_CONTROL_MODE=none` – Start/Stop bleibt bei AMP bzw. systemd.
 - Eigener ServerQuery-Benutzer statt `serveradmin`, Query nur über localhost.
 - Hinter nginx mit HTTPS, `TRUST_PROXY=1`, 2FA bzw. Passkeys für alle Admins.
-- Eine Instanz je virtuellem Server (`TS3_SERVER_PORT` bzw. `TS3_SERVER_ID`).
+- Mehrere virtuelle Server: über den Server-Wechsler in der Kopfleiste (oder eine Instanz je Server).

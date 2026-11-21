@@ -13,8 +13,34 @@ let sampling = false;
 const dayKey = (t) => new Date(t).toISOString().slice(0, 10);
 const fileFor = (t) => path.join(dir, `${dayKey(t)}.jsonl`);
 
+/*
+ * Jede Minutenzeile enthält:
+ *   sid          – der beim Messen ausgewählte virtuelle Server; c/q/ch/up/dn/ping/loss/tx/rx gelten für ihn
+ *   vs           – { sid: Clients } für ALLE virtuellen Server (aus serverlist, ohne Query-Clients)
+ *   all          – Summen der Instanz { c, up, dn, tx, rx } (aus hostinfo bzw. Summe aus vs)
+ * Ältere Zeilen ohne sid stammen vom Server in legacy-sid (beim ersten Start nach dem Update festgehalten).
+ */
+const legacyFile = path.join(dir, 'legacy-sid');
+let legacySid = null;
+
+function rememberLegacySid(sid) {
+  if (legacySid || !sid) return;
+  try {
+    legacySid = fs.readFileSync(legacyFile, 'utf8').trim() || null;
+  } catch {
+    legacySid = null;
+  }
+  if (!legacySid) {
+    legacySid = String(sid);
+    try { fs.writeFileSync(legacyFile, legacySid); } catch (e) { console.warn('[stats] could not write legacy-sid:', e.message); }
+  }
+}
+
 export function startStats() {
   fs.mkdirSync(dir, { recursive: true });
+  try { legacySid = fs.readFileSync(legacyFile, 'utf8').trim() || null; } catch { /* noch keiner */ }
+  if (ts3.sid) rememberLegacySid(ts3.sid);
+  ts3.on('vserver', (sid) => { rememberLegacySid(sid); recentCache = { at: 0, minutes: 0, value: null }; });
   setTimeout(() => sample(), 5000).unref?.();
   setInterval(() => sample(), SAMPLE_MS).unref?.();
   setInterval(() => cleanup().catch(() => {}), 6 * 3600 * 1000).unref?.();
@@ -27,8 +53,28 @@ async function sample() {
   try {
     const t = Date.now();
     const proc = await getProcessStatus();
-    const row = { t, running: proc.running === true, c: null, q: null, ch: null, up: null, dn: null, ping: null, loss: null, tx: null, rx: null };
+    const row = { t, running: proc.running === true, sid: ts3.sid, c: null, q: null, ch: null, up: null, dn: null, ping: null, loss: null, tx: null, rx: null, vs: null, all: null };
     if (ts3.connected) {
+      try {
+        const [list, host] = await Promise.all([ts3.get().serverList(), ts3.get().hostInfo()]);
+        row.vs = {};
+        let sum = 0;
+        for (const v of list) {
+          if (v.status !== 'online') continue;
+          const n = Math.max(0, (Number(v.clientsonline) || 0) - (Number(v.queryclientsonline) || 0));
+          row.vs[String(v.id)] = n;
+          sum += n;
+        }
+        row.all = {
+          c: sum,
+          up: Number(host.connectionBandwidthSentLastMinuteTotal) || 0,
+          dn: Number(host.connectionBandwidthReceivedLastMinuteTotal) || 0,
+          tx: Number(host.connectionBytesSentTotal) || 0,
+          rx: Number(host.connectionBytesReceivedTotal) || 0,
+        };
+      } catch {
+        // Instanzwerte gerade nicht abfragbar
+      }
       try {
         const info = await ts3.get().serverInfo();
         const total = Number(info.virtualserverClientsonline) || 0;
@@ -79,21 +125,49 @@ async function readRows(since) {
   return rows;
 }
 
+/**
+ * Bringt eine Rohzeile auf die Sicht `scope`: 'all' = Summe aller Server, sonst eine Server-ID.
+ * Felder, die für die Sicht nicht gemessen wurden, sind null (z. B. Ping eines nicht ausgewählten Servers).
+ */
+function project(r, scope) {
+  if (scope === null) return r; // noch kein Server bekannt (z. B. nie verbunden): Rohwerte wie bisher
+  const base = { t: r.t, running: r.running, c: null, q: null, ch: null, up: null, dn: null, ping: null, loss: null, tx: null, rx: null };
+  const sid = r.sid ?? legacySid ?? ts3.sid; // Zeilen ohne Server-Kennung: Altbestand
+  if (scope === 'all') {
+    if (r.all) return { ...base, c: r.all.c, up: r.all.up, dn: r.all.dn, tx: r.all.tx, rx: r.all.rx };
+    return base; // Altbestand: nur ein Server gemessen, Gesamtwert unbekannt
+  }
+  if (sid && String(sid) === String(scope)) return { ...base, ...r, vs: undefined, all: undefined };
+  if (r.vs && r.vs[scope] !== undefined) return { ...base, c: r.vs[scope] };
+  return base;
+}
+
+/** Gültige Sicht ermitteln: 'all', eine Server-ID oder (Standard) der ausgewählte Server. */
+export function resolveScope(scope) {
+  if (scope === 'all') return 'all';
+  if (scope && /^\d+$/.test(String(scope))) return String(scope);
+  return ts3.sid || legacySid || null;
+}
+
 const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null);
+/** Mittelwert eines Felds nur über Zeilen, in denen es gemessen wurde (null = nicht erfasst, z. B. Ping in der Gesamtsicht). */
+const avgOf = (list, key) => avg(list.map((r) => r[key]).filter((v) => v !== null && v !== undefined));
+const roundOr = (v, f) => (v === null ? null : Math.round(v * f) / f);
 
 /**
  * Liefert verdichtete Zeitreihen, Kennzahlen und eine Wochentag/Stunde-Heatmap.
  */
 const heatmapCache = new Map(); // `${days}:${tz}` → { at, heatmap, samples }
 
-export async function queryStats(range = '24h', { heatmapDays = 30 } = {}) {
+export async function queryStats(range = '24h', { heatmapDays = 30, scope: wanted } = {}) {
+  const scope = resolveScope(wanted);
   const hours = { '6h': 6, '24h': 24, '7d': 168, '30d': 720 }[range] || 24;
   const now = Date.now();
   const since = now - hours * 3600 * 1000;
   // Die Heatmap nutzt ein eigenes, festes Fenster (Standard 30 Tage), unabhängig vom gewählten Zeitraum der Diagramme
   const days = Math.max(1, Math.min(Number(heatmapDays) || 30, Math.max(7, Number(getSettings().statsRetentionDays) || 90)));
   const heatSince = now - days * 86400 * 1000;
-  const allRows = await readRows(Math.min(since, heatSince));
+  const allRows = (await readRows(Math.min(since, heatSince))).map((r) => project(r, scope));
   const rows = allRows.filter((r) => r.t >= since);
   const bucketMs = hours <= 6 ? 60 * 1000 : hours <= 24 ? 5 * 60 * 1000 : hours <= 168 ? 30 * 60 * 1000 : 2 * 3600 * 1000;
 
@@ -109,11 +183,11 @@ export async function queryStats(range = '24h', { heatmapDays = 30 } = {}) {
       t,
       clients: withData.length ? Math.round(avg(withData.map((r) => r.c)) * 10) / 10 : null,
       clientsMax: withData.length ? Math.max(...withData.map((r) => r.c)) : null,
-      channels: withData.length ? Math.round(avg(withData.map((r) => r.ch))) : null,
-      up: withData.length ? Math.round(avg(withData.map((r) => r.up))) : null,
-      down: withData.length ? Math.round(avg(withData.map((r) => r.dn))) : null,
-      ping: withData.length ? Math.round(avg(withData.map((r) => r.ping)) * 10) / 10 : null,
-      loss: withData.length ? Math.round(avg(withData.map((r) => r.loss)) * 10000) / 100 : null,
+      channels: roundOr(avgOf(withData, 'ch'), 1),
+      up: roundOr(avgOf(withData, 'up'), 1),
+      down: roundOr(avgOf(withData, 'dn'), 1),
+      ping: roundOr(avgOf(withData, 'ping'), 10),
+      loss: roundOr(avgOf(withData, 'loss') === null ? null : avgOf(withData, 'loss') * 100, 100),
       running: Math.round((list.filter((r) => r.running).length / list.length) * 100),
     };
   });
@@ -135,14 +209,14 @@ export async function queryStats(range = '24h', { heatmapDays = 30 } = {}) {
     queryUptimePct: rows.length ? Math.round((withClients.length / rows.length) * 1000) / 10 : null,
     trafficTx: trafficOk ? lastTraffic.tx - firstTraffic.tx : null,
     trafficRx: trafficOk ? lastTraffic.rx - firstTraffic.rx : null,
-    avgPing: withClients.length ? Math.round(avg(withClients.map((r) => r.ping)) * 10) / 10 : null,
-    avgLoss: withClients.length ? Math.round(avg(withClients.map((r) => r.loss)) * 10000) / 100 : null,
+    avgPing: roundOr(avgOf(withClients, 'ping'), 10),
+    avgLoss: roundOr(avgOf(withClients, 'loss') === null ? null : avgOf(withClients, 'loss') * 100, 100),
   };
 
   // Heatmap: durchschnittliche Clients je Wochentag (0 = Montag) und Stunde in der konfigurierten Zeitzone,
   // über das Heatmap-Fenster (nicht den Diagramm-Zeitraum); 60 s zwischengespeichert, da pro Minute nur eine Zeile dazukommt
   const tz = getSettings().timezone || 'Europe/Berlin';
-  const cacheKey = `${days}:${tz}`;
+  const cacheKey = `${days}:${tz}:${scope}`;
   let hc = heatmapCache.get(cacheKey);
   if (!hc || now - hc.at > 60 * 1000) {
     const fmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: 'numeric', hour12: false });
@@ -160,7 +234,7 @@ export async function queryStats(range = '24h', { heatmapDays = 30 } = {}) {
     heatmapCache.set(cacheKey, hc);
   }
 
-  return { range, hours, bucketMs, points, summary, heatmap: hc.heatmap, heatmapWindowDays: days, heatmapSamples: hc.samples, timezone: tz };
+  return { range, hours, bucketMs, scope, points, summary, heatmap: hc.heatmap, heatmapWindowDays: days, heatmapSamples: hc.samples, timezone: tz };
 }
 
 /**
@@ -172,7 +246,8 @@ export async function recentSamples(minutes = 60) {
   const now = Date.now();
   if (recentCache.value && recentCache.minutes === minutes && now - recentCache.at < 20 * 1000) return recentCache.value;
   const since = now - minutes * SAMPLE_MS;
-  const rows = await readRows(since);
+  const scope = resolveScope();
+  const rows = (await readRows(since)).map((r) => project(r, scope));
   const mk = () => Array.from({ length: minutes }, () => null);
   const out = { minutes, clients: mk(), up: mk(), down: mk(), ping: mk() };
   for (const r of rows) {

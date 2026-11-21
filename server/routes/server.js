@@ -4,7 +4,7 @@ import { requireAuth, requireCap } from '../lib/auth.js';
 import { ts3, serializeServer, describeError } from '../lib/ts3.js';
 import { controlServer, getProcessStatus, isControlBusy, controlInfo } from '../lib/process.js';
 import { audit } from '../lib/audit.js';
-import { config } from '../config.js';
+import { config, applyConfig } from '../config.js';
 import { tr, ts } from '../lib/locale.js';
 import * as watchdog from '../lib/watchdog.js';
 
@@ -75,6 +75,24 @@ router.post('/control/:action', requireCap('server.control'), asyncHandler(async
 router.get('/virtualservers', requireAuth, asyncHandler(async (req, res) => {
   const ts = ts3.get();
   res.json({ servers: (await ts.serverList()).map(serializeServer) });
+}));
+
+/**
+ * Auf einen anderen virtuellen Server wechseln: Auswahl dauerhaft speichern (config.json) und die
+ * ServerQuery-Verbindung neu aufbauen. Gilt für das ganze Webinterface (eine gemeinsame Verbindung).
+ */
+router.post('/virtualservers/:sid/use', requireCap('settings.manage'), asyncHandler(async (req, res) => {
+  const { sid } = req.params;
+  if (!/^\d+$/.test(sid)) throw new HttpError(400, 'errors.invalidServerId');
+  const list = await ts3.get().serverList();
+  const target = list.find((v) => String(v.id) === sid);
+  if (!target) throw new HttpError(404, 'errors.invalidServerId');
+  const from = ts3.sid;
+  if (from === sid) return res.json({ ok: true, sid, changed: false });
+  // applyConfig ruft über den reconfigure-Hook (main.js) ts3.reconfigure() auf
+  await applyConfig({ ts3: { query: { serverId: Number(sid), serverPort: Number(target.port) } } });
+  audit(req, 'virtualserver.use', { from, to: sid, name: target.name });
+  res.json({ ok: true, sid, changed: true, name: target.name });
 }));
 
 router.post('/virtualservers/:sid/:action', requireCap('server.control'), asyncHandler(async (req, res) => {

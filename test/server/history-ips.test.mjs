@@ -5,7 +5,7 @@ import { createTestApp, makeAdmin, loginAgent } from './helpers.mjs';
 
 const now = Date.now();
 const monthKey = (t) => new Date(t).toISOString().slice(0, 7);
-const dir = path.join(process.env.DATA_DIR, 'history');
+const dir = path.join(process.env.DATA_DIR, 'history', 'vs1'); // je virtuellem Server getrennt
 const UID = 'IpUser0000000000000000000000=';
 let app;
 let admin;
@@ -21,6 +21,8 @@ describe('history IP storage switch', () => {
     app = await createTestApp();
     admin = await makeAdmin('admin', 'Sicheres-Kennwort-2026');
     const h = await import('../../server/lib/history.js');
+    const { ts3 } = await import('../../server/lib/ts3.js');
+    ts3.sid = '1'; // ausgewählter virtueller Server (sonst per whoami beim Verbinden)
     h.startHistory();
   });
 

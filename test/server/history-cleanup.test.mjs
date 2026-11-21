@@ -5,7 +5,7 @@ import path from 'node:path';
 const DAY = 86400 * 1000;
 const now = Date.now();
 const monthKey = (t) => new Date(t).toISOString().slice(0, 7);
-const dir = path.join(process.env.DATA_DIR, 'history');
+const dir = path.join(process.env.DATA_DIR, 'history', 'vs1'); // je virtuellem Server getrennt
 
 // Aufbewahrung 30 Tage (Minimum). Alt = 40 Tage, jung = 10 Tage; die Grenzmonatsdatei mischt beide,
 // wenn Cutoff und "jung" im selben Monat liegen – sonst prüfen wir den Fall über eine erzwungene Datei.
@@ -44,6 +44,8 @@ describe('history retention', () => {
 
   it('removes old rows, files and identity details but keeps notes', async () => {
     const h = await import('../../server/lib/history.js');
+    const { ts3 } = await import('../../server/lib/ts3.js');
+    ts3.sid = '1'; // ausgewählter virtueller Server (sonst per whoami beim Verbinden)
     h.startHistory(); // lädt identities.json (und startet den unref-Intervall-Cleanup)
     const result = await h.cleanup({ now, trigger: 'test' });
     expect(result.keepDays).toBe(RETENTION);

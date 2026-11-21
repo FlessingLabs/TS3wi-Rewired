@@ -57,6 +57,7 @@ export interface QueryStatus {
   protocol: string;
   username: string;
   passwordSet: boolean;
+  sid?: string | null;
 }
 
 export interface VirtualServer {
@@ -159,6 +160,7 @@ export interface StatsPoint {
 }
 
 export interface StatsResponse {
+  scope?: string;
   range: string;
   hours: number;
   bucketMs: number;

@@ -16,6 +16,7 @@ import { formatTime } from '../lib/format';
 import { CommandPalette } from './CommandPalette';
 import { modKey, ShortcutsDialog } from './ShortcutsDialog';
 import { StatusChips } from './StatusChips';
+import { ServerSwitcher } from './ServerSwitcher';
 
 const SIDEBAR_KEY = 'ts3wi-sidebar';
 function readCollapsed(): boolean {
@@ -187,6 +188,7 @@ export function Layout() {
             <span className="hidden flex-1 truncate text-left sm:inline">{t('layout.searchHint')}</span>
             <span className="ml-auto hidden items-center gap-1 sm:flex"><kbd className="kbd">{modKey(locale)}</kbd><kbd className="kbd">K</kbd></span>
           </button>
+          <ServerSwitcher status={s} canSwitch={can('settings.manage')} />
           <div className="flex-1" />
           <div className="hidden xl:block"><StatusChips status={s} queryConnected={queryConnected} overview={overview.data} canBackups={can('backups.view')} canSystem={can('system.view')} /></div>
           <div className="xl:hidden"><StatusChips status={s} queryConnected={queryConnected} overview={overview.data} canBackups={can('backups.view')} canSystem={can('system.view')} compact /></div>
