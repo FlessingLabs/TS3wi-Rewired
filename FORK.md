@@ -13,6 +13,7 @@ Fork von [dinh1405/ts3-Webinterface](https://github.com/dinh1405/ts3-Webinterfac
 | Bedienung | **Server-Wechsler** in der Kopfleiste (Recht `settings.manage`): wechselt den virtuellen Server zur Laufzeit (`POST /api/server/virtualservers/:sid/use`, gespeichert in config.json, Verbindung wird neu aufgebaut). Gilt für das ganze Webinterface. |
 | Bedienung | **Verlauf je Server getrennt** (`data/history/vs<sid>/`); der Altbestand wandert beim ersten Start in den Ordner des ausgewählten Servers. |
 | Bedienung | **Statistik „Alle Server“**: jede Minute werden die Clients aller virtuellen Server (serverlist) und die Instanzsummen (hostinfo) mitgeschrieben; Sicht wählbar (`/api/stats?scope=all|<sid>`). Ping/Paketverlust/Kanäle gibt es nur für den ausgewählten Server. |
+| Betrieb | Messintervall der Statistik per `STATS_SAMPLE_SEC` (5–300 s, Standard 60); Sparklines bleiben minutenweise. |
 | Betrieb | Docker-Healthcheck fragt die Adresse aus `HOST` ab (statt fest 127.0.0.1) – mit `HOST=<IP>` und Host-Netz sonst dauerhaft „unhealthy“. |
 | Datenschutz | **IP-Adressen** im Verlauf abschaltbar (`historyStoreIps`, **Standard: aus**); beim Abschalten werden gespeicherte IPs sofort gelöscht. Schalter auf der Verlaufsseite (nur Admins). |
 

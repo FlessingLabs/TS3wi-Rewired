@@ -7,7 +7,9 @@ import { getProcessStatus } from './process.js';
 import { getSettings } from './settings.js';
 
 const dir = path.join(config.dataDir, 'stats');
-const SAMPLE_MS = 60 * 1000;
+// Messintervall: STATS_SAMPLE_SEC (5–300 s, Standard 60). Sparklines bleiben minutenweise.
+const SAMPLE_MS = Math.min(300, Math.max(5, Number(process.env.STATS_SAMPLE_SEC) || 60)) * 1000;
+const MINUTE_MS = 60 * 1000;
 let sampling = false;
 
 const dayKey = (t) => new Date(t).toISOString().slice(0, 10);
@@ -169,7 +171,7 @@ export async function queryStats(range = '24h', { heatmapDays = 30, scope: wante
   const heatSince = now - days * 86400 * 1000;
   const allRows = (await readRows(Math.min(since, heatSince))).map((r) => project(r, scope));
   const rows = allRows.filter((r) => r.t >= since);
-  const bucketMs = hours <= 6 ? 60 * 1000 : hours <= 24 ? 5 * 60 * 1000 : hours <= 168 ? 30 * 60 * 1000 : 2 * 3600 * 1000;
+  const bucketMs = hours <= 6 ? Math.min(MINUTE_MS, SAMPLE_MS) : hours <= 24 ? 5 * 60 * 1000 : hours <= 168 ? 30 * 60 * 1000 : 2 * 3600 * 1000;
 
   const buckets = new Map();
   for (const r of rows) {
@@ -245,13 +247,13 @@ let recentCache = { at: 0, minutes: 0, value: null };
 export async function recentSamples(minutes = 60) {
   const now = Date.now();
   if (recentCache.value && recentCache.minutes === minutes && now - recentCache.at < 20 * 1000) return recentCache.value;
-  const since = now - minutes * SAMPLE_MS;
+  const since = now - minutes * MINUTE_MS;
   const scope = resolveScope();
   const rows = (await readRows(since)).map((r) => project(r, scope));
   const mk = () => Array.from({ length: minutes }, () => null);
   const out = { minutes, clients: mk(), up: mk(), down: mk(), ping: mk() };
   for (const r of rows) {
-    const i = Math.min(minutes - 1, Math.max(0, Math.floor((r.t - since) / SAMPLE_MS)));
+    const i = Math.min(minutes - 1, Math.max(0, Math.floor((r.t - since) / MINUTE_MS)));
     if (r.c === null) continue;
     out.clients[i] = r.c;
     out.up[i] = r.up;

@@ -25,7 +25,7 @@ export default function StatsPage() {
   const status = useQuery({ queryKey: ['status'], queryFn: () => api.get<ServerStatus>('/api/server/status'), refetchInterval: 10000 });
   const servers = status.data?.servers ?? [];
   const selectedSid = status.data?.current?.virtualserverId != null ? String(status.data.current.virtualserverId) : '';
-  const q = useQuery({ queryKey: ['stats', range, heatDays, scope], queryFn: () => api.get<StatsResponse>(`/api/stats?range=${range}&heatmapDays=${heatDays}${scope ? `&scope=${scope}` : ''}`), refetchInterval: 60000 });
+  const q = useQuery({ queryKey: ['stats', range, heatDays, scope], queryFn: () => api.get<StatsResponse>(`/api/stats?range=${range}&heatmapDays=${heatDays}${scope ? `&scope=${scope}` : ''}`), refetchInterval: range === '6h' ? 15000 : 60000 });
 
   const tickFmt = useMemo(() => {
     const short = range === '6h' || range === '24h';
