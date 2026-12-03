@@ -5,15 +5,37 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fork 1.8.0-fl4 – 2026-12-03
-- Added: external backup targets Google Drive (device flow, drive.file scope) and FTP/FTPS with per-target retention; automatic upload after creating backups/snapshots and manual upload per entry.
-- Added: scheduled backups can be snapshot-only for all virtual servers (works without access to the TeamSpeak directory), retention per server.
-- Added: read-only TeamSpeak directory (panel setups such as AMP): detected from the mount or `TS3_DIR_READONLY`; backups work, restore and TS3 updates are disabled with a hint.
+## [1.9.0] – 2026-12-03
 
-### Fork 1.8.0-fl3 – 2026-12-03
-- Fixed: switching the virtual server could be undone by the late close event of the previous ServerQuery connection; the switch endpoint now waits until the new connection is on the target server.
-- Fixed: availability in the statistics was 0 % (red) without process control; servers reached via ServerQuery now count as available (also for older samples).
-- Added: create and delete virtual servers from the dashboard (privilege key shown once, never stored).
+First release of **TS3wi Rewired** – an independent continuation of
+[ts3-Webinterface](https://github.com/dinh1405/ts3-Webinterface) 1.8.0 by Maximilian Barth (MIT), maintained by FlessingLabs.
+
+### Security
+- **2FA bypass fixed:** the MFA ticket from `/api/auth/login` was accepted as a session cookie. Sessions now carry `typ: session`,
+  purpose-bound tokens are rejected, JWT pinned to HS256.
+- **Backup restore:** `extract-zip` (symlink path traversal) replaced by a safe unzip (regular files/folders only, paths inside the
+  target, size and count limits); dependency updates via `npm audit fix`.
+- **Lock process control** with `TS3WI_LOCK_CONTROL_MODE=none`: no custom shell commands, regardless of config file or wizard.
+
+### Added
+- **Virtual server switcher** in the header (switch at runtime, history per server) and **statistics for all servers**.
+- **Create and delete virtual servers** from the dashboard (privilege key shown once, never stored; delete only stopped servers).
+- **External backup targets:** Google Drive (OAuth device flow, scope `drive.file`) and FTP/FTPS, automatic upload after creation,
+  manual upload per entry, retention per target.
+- **Snapshot-only schedule** for **all** virtual servers (works without access to the TeamSpeak directory), retention per server.
+- **Read-only TeamSpeak directory** for panel setups (AMP, Pterodactyl …): detected from the mount or `TS3_DIR_READONLY`; full
+  backups work, restore and TeamSpeak updates are disabled with a hint. All `*.ini` files are backed up.
+- Client IP addresses in the history can be switched off (default: off); statistics sample interval via `STATS_SAMPLE_SEC`.
+
+### Fixed
+- Switching the virtual server could be undone by the late close event of the previous ServerQuery connection; the switch now
+  answers only when the new connection is on the target server.
+- Availability in the statistics was 0 % without process control; servers reached via ServerQuery now count as available.
+- Docker health check probes the address from `HOST`.
+
+### Changed
+- Renamed to **TS3wi Rewired**; installer, self-update and Docker image point to `FlessingLabs/TS3wi-Rewired` /
+  `ghcr.io/flessinglabs/ts3wi-rewired`.
 
 ## [1.8.0] – 2026-09-09
 
