@@ -1,12 +1,12 @@
 # Contributing
 
-Thanks for helping to improve the TS3 Webinterface. Issues and pull requests are welcome in English or German.
+Thanks for helping to improve the TS3wi Rewired. Issues and pull requests are welcome in English or German.
 
 ## Development setup
 
 ```bash
-git clone https://github.com/dinh1405/ts3-Webinterface.git
-cd ts3-Webinterface
+git clone https://github.com/FlessingLabs/TS3wi-Rewired.git
+cd TS3wi-Rewired
 npm install
 cp .env.example .env          # HOST, PORT, JWT_SECRET are enough; TeamSpeak via the wizard
 npm run dev                   # API on :8088, Vite on :5173
@@ -77,5 +77,5 @@ CI runs the same checks plus shellcheck for `deploy/`.
 1. Update `CHANGELOG.md` (move *Unreleased* into a version section) and bump `version` in `package.json`, `server/package.json`, `web/package.json`.
 2. Commit, tag `vX.Y.Z`, push the tag – the *Release* workflow builds `ts3-webinterface-X.Y.Z.tar.gz` (+ `.sha256`, `latest` copies) and
    publishes the GitHub release with notes from the changelog.
-3. `sudo ts3web update` on servers picks up the new release. The *Docker image* workflow publishes `ghcr.io/dinh1405/ts3-webinterface`
+3. `sudo ts3web update` on servers picks up the new release. The *Docker image* workflow publishes `ghcr.io/flessinglabs/ts3wi-rewired`
    (`X.Y.Z`, `X.Y`, `latest`) for the same tag.

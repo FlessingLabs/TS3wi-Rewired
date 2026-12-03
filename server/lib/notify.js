@@ -92,7 +92,7 @@ async function sendDiscord(cfg, { event, title, message, server }) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      username: 'TS3 Webinterface',
+      username: 'TS3wi Rewired',
       embeds: [{ title, description: message.slice(0, 4000), color: EVENT_COLORS[event] || 0x6366f1, footer: { text: server }, timestamp: new Date().toISOString() }],
     }),
     signal: withTimeout(10000),

@@ -75,7 +75,7 @@ const en: Record<keyof typeof de, string> = {
   'nav.account': 'My account',
 
   // Layout / sidebar
-  'layout.appName': 'TS3 Webinterface',
+  'layout.appName': 'TS3wi Rewired',
   'layout.defaultServer': 'TeamSpeak 3 Server',
   'layout.process': 'Process',
   'layout.query': 'ServerQuery',

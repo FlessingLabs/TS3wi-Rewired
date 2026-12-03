@@ -1,6 +1,15 @@
-# TS3 Webinterface
+# TS3wi Rewired
 
 **English** · [Deutsch](README.de.md)
+
+> **TS3wi Rewired** is an independent continuation of [ts3-Webinterface](https://github.com/dinh1405/ts3-Webinterface)
+> by Maximilian Barth (MIT license). The extensions are by [FlessingLabs](https://github.com/FlessingLabs) – see
+> [FORK.md](FORK.md) and the [changelog](CHANGELOG.md). Not related to the former PHP “ts3wi” by Psychokiller and not
+> affiliated with or endorsed by TeamSpeak Systems GmbH.
+>
+> **What's new compared to the original:** reliable virtual-server switching, create/delete virtual servers, statistics
+> for all servers, external backup targets (Google Drive, FTP/FTPS), snapshot backups of all servers, read-only mode for
+> panel setups (AMP, Pterodactyl …), security fixes (2FA bypass, safe ZIP extraction).
 
 A modern web interface for managing a **TeamSpeak 3 server** – Node.js/Express backend talking ServerQuery,
 React frontend (dark/light theme, responsive), fully available in **English and German**.
@@ -53,7 +62,7 @@ All screenshots show a demo server with fictional data.
 On the server that runs (or should run) your TeamSpeak 3 server:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dinh1405/ts3-Webinterface/main/deploy/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/FlessingLabs/TS3wi-Rewired/main/deploy/install.sh | sudo bash
 ```
 
 > Minimal images and containers (Debian minimal, LXC, Proxmox templates) often ship without `curl` and `sudo`
@@ -67,7 +76,7 @@ Afterwards you sign in with the administrator account you created.
 Non-interactive example (no nginx, reachable on port 8088, English):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dinh1405/ts3-Webinterface/main/deploy/install.sh | sudo bash -s -- --yes --no-nginx --host 0.0.0.0 --lang en
+curl -fsSL https://raw.githubusercontent.com/FlessingLabs/TS3wi-Rewired/main/deploy/install.sh | sudo bash -s -- --yes --no-nginx --host 0.0.0.0 --lang en
 ```
 
 All options: `bash install.sh --help` (`--dir`, `--user`, `--port`, `--host`, `--nginx <domain>`, `--no-nginx`, `--no-firewall`, `--service-name`, `--version`, `--from-file`, `--update`, `--uninstall`, …).
@@ -164,7 +173,7 @@ Without the installer (any Linux, macOS, Windows for development):
 
 ```bash
 # 1. Release package
-curl -fsSLO https://github.com/dinh1405/ts3-Webinterface/releases/latest/download/ts3-webinterface-latest.tar.gz
+curl -fsSLO https://github.com/FlessingLabs/TS3wi-Rewired/releases/latest/download/ts3-webinterface-latest.tar.gz
 tar -xzf ts3-webinterface-latest.tar.gz && cd ts3-webinterface-*/
 npm ci --omit=dev
 
@@ -232,11 +241,11 @@ when nobody is online) and then the webinterface; the result per component is sh
 
 ## Docker
 
-Image `ghcr.io/dinh1405/ts3-webinterface` (tags `latest`, `1.5`, `1.5.0`; linux/amd64 and arm64). The recommended setup runs it
+Image `ghcr.io/flessinglabs/ts3wi-rewired` (tags `latest`, `1.5`, `1.5.0`; linux/amd64 and arm64). The recommended setup runs it
 next to the official TeamSpeak image with [`docker-compose.yml`](docker-compose.yml):
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/dinh1405/ts3-Webinterface/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/FlessingLabs/TS3wi-Rewired/main/docker-compose.yml
 docker compose up -d
 docker compose logs webinterface | grep "setup token"   # then open http://<host>:8088/setup
 docker compose logs teamspeak | grep "password="         # serveradmin password for the wizard (host "teamspeak", port 10011)
@@ -257,7 +266,7 @@ Standalone against an existing TeamSpeak server:
 
 ```bash
 docker run -d --name ts3-webinterface -p 8088:8088 -v ts3wi-data:/data -v ts3wi-backups:/backups \
-  -e TS3_QUERY_HOST=<ts3-host> -e PUBLIC_URL=https://ts.example.org ghcr.io/dinh1405/ts3-webinterface:latest
+  -e TS3_QUERY_HOST=<ts3-host> -e PUBLIC_URL=https://ts.example.org ghcr.io/flessinglabs/ts3wi-rewired:latest
 ```
 
 Add the container's address to `query_ip_allowlist.txt` on the TeamSpeak host and set `TRUST_PROXY=1` behind a reverse proxy.
@@ -274,7 +283,7 @@ docker run -d --name ts3-webinterface --network host \
   --user <uid>:<gid> \
   -e TS3_DIR=/ts3 -e TS3_CONTROL_MODE=none -e TS3WI_LOCK_CONTROL_MODE=none \
   -e TS3_QUERY_HOST=127.0.0.1 -e HOST=127.0.0.1 -e PORT=8089 \
-  ghcr.io/dinh1405/ts3-webinterface:latest
+  ghcr.io/flessinglabs/ts3wi-rewired:latest
 ```
 
 - `--network host` + `TS3_QUERY_HOST=127.0.0.1`: ServerQuery stays on localhost (already in the default query allowlist, no flood

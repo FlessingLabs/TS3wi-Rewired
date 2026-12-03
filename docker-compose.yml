@@ -1,4 +1,4 @@
-# TS3 Webinterface + TeamSpeak 3 server
+# TS3wi Rewired + TeamSpeak 3 server
 #
 #   docker compose up -d
 #   docker compose logs webinterface | grep -i setup     # setup token for the wizard
@@ -34,7 +34,7 @@ services:
         target: /etc/ts3server/query_ip_allowlist.txt
 
   webinterface:
-    image: ghcr.io/dinh1405/ts3-webinterface:latest
+    image: ghcr.io/flessinglabs/ts3wi-rewired:latest
     restart: unless-stopped
     depends_on:
       - teamspeak
@@ -57,7 +57,7 @@ services:
     # Optional: let the webinterface start/stop/restart the TeamSpeak container (needed for TS3 updates
     # and the watchdog). This hands the Docker socket to the webinterface, which is equivalent to root
     # on the host – only do this if you trust every webinterface admin. Requires a docker CLI in the image,
-    # e.g. a derived image:  FROM ghcr.io/dinh1405/ts3-webinterface:latest  +  apt-get install docker.io
+    # e.g. a derived image:  FROM ghcr.io/flessinglabs/ts3wi-rewired:latest  +  apt-get install docker.io
     #   environment:
     #     TS3_CONTROL_MODE: docker
     #     TS3_DOCKER_CONTAINER: ts3-teamspeak-1

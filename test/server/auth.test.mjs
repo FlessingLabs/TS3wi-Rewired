@@ -52,7 +52,7 @@ describe('authentication', () => {
     const setup = await api.post('/api/auth/totp/setup', { password: creds.password });
     expect(setup.status).toBe(200);
     expect(setup.body.secret).toMatch(/^[A-Z2-7]{32}$/);
-    expect(setup.body.otpauth).toMatch(/^otpauth:\/\/totp\/TS3%20Webinterface:mfa-user\?secret=/);
+    expect(setup.body.otpauth).toMatch(/^otpauth:\/\/totp\/TS3wi%20Rewired:mfa-user\?secret=/);
     // Noch nicht aktiv: normale Anmeldung ohne zweiten Schritt
     expect((await request(app).post('/api/auth/login').set('X-Requested-With', XHR).send(creds)).body.user?.username).toBe('mfa-user');
 

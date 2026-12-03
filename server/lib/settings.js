@@ -21,7 +21,7 @@ export const DEFAULT_SETTINGS = {
   offsite: {
     uploadBackups: true,
     uploadSnapshots: true,
-    gdrive: { enabled: false, clientId: '', clientSecret: '', refreshToken: '', folderName: 'TS3-Webinterface Backups', folderId: '', account: '', keep: 14 },
+    gdrive: { enabled: false, clientId: '', clientSecret: '', refreshToken: '', folderName: 'TS3wi Rewired Backups', folderId: '', account: '', keep: 14 },
     ftp: { enabled: false, protocol: 'ftps', host: '', port: 21, user: '', password: '', dir: 'ts3wi-backups', insecureTls: false, keep: 14 },
   },
   offsiteStatus: {},

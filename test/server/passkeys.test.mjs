@@ -54,7 +54,7 @@ describe('passkeys', () => {
     expect((await api.post('/api/auth/passkeys/register/options', { password: 'falsch' })).body.key).toBe('auth.currentPasswordWrong');
     const opts = await api.post('/api/auth/passkeys/register/options', { password: admin.password });
     expect(opts.status).toBe(200);
-    expect(opts.body.options.rp).toMatchObject({ id: HOST, name: 'TS3 Webinterface' });
+    expect(opts.body.options.rp).toMatchObject({ id: HOST, name: 'TS3wi Rewired' });
     expect(opts.body.options.user.name).toBe('admin');
     expect(opts.body.challengeId).toMatch(/^[0-9a-f-]{36}$/);
 

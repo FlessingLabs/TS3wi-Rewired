@@ -169,7 +169,7 @@ export async function verifyLogin(username, password) {
 
 const pendingTotp = new Map(); // userId → { secret, createdAt }
 const PENDING_TTL_MS = 15 * 60 * 1000;
-export const TOTP_ISSUER = 'TS3 Webinterface';
+export const TOTP_ISSUER = 'TS3wi Rewired';
 
 /** Einrichtung beginnen: neues Geheimnis (noch nicht aktiv), otpauth-URL für den QR-Code. */
 export function startTotpSetup(id) {

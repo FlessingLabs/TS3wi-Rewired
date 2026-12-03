@@ -64,7 +64,7 @@ startUpdateCheck();
 
 const app = createApp();
 const server = app.listen(config.port, config.host, () => {
-  log(`TS3 Webinterface ${appVersion()} listening on http://${config.host}:${config.port}`);
+  log(`TS3wi Rewired ${appVersion()} listening on http://${config.host}:${config.port}`);
   log(`TS3 directory: ${config.ts3.dir || '(not set)'} · control: ${config.ts3.controlMode} · backups: ${config.backupDir}`);
   if (needsSetup()) {
     log(!hasUsers() ? 'No users yet – the setup wizard is available at /setup.' : 'TS3 connection not configured yet – the setup wizard is available at /setup.');

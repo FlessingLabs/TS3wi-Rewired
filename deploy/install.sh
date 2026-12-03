@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# TS3 Webinterface – installer / updater / uninstaller (Debian, Ubuntu, RHEL-compatible)
+# TS3wi Rewired – installer / updater / uninstaller (Debian, Ubuntu, RHEL-compatible)
 #
-#   One-liner:   curl -fsSL https://raw.githubusercontent.com/dinh1405/ts3-Webinterface/main/deploy/install.sh | sudo bash
+#   One-liner:   curl -fsSL https://raw.githubusercontent.com/FlessingLabs/TS3wi-Rewired/main/deploy/install.sh | sudo bash
 #   Options:     bash install.sh --help
 #
 # The script only prepares the operating system side: Node.js, a system user, the release
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 INSTALLER_VERSION="1.4.2"
-REPO="${TS3WI_REPO:-dinh1405/ts3-Webinterface}"
+REPO="${TS3WI_REPO:-FlessingLabs/TS3wi-Rewired}"
 APP_DIR="/opt/ts3-webinterface"
 SERVICE="ts3-webinterface"
 APP_USER=""
@@ -164,7 +164,7 @@ die()  { printf '\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<EOF
-TS3 Webinterface installer ${INSTALLER_VERSION}
+TS3wi Rewired installer ${INSTALLER_VERSION}
 
 Usage: install.sh [options]
   --dir <path>          Installation directory (default: ${APP_DIR})
@@ -485,7 +485,7 @@ else
   public_url=""
   [[ $NGINX_MODE == yes ]] && public_url="http://$NGINX_NAME"
   cat > "$APP_DIR/.env" <<EOF
-# TS3 Webinterface – created by install.sh $(date -u +%Y-%m-%dT%H:%M:%SZ)
+# TS3wi Rewired – created by install.sh $(date -u +%Y-%m-%dT%H:%M:%SZ)
 # TeamSpeak-related settings are made in the browser and stored in data/config.json.
 HOST=$HOST
 PORT=$PORT
@@ -568,7 +568,7 @@ log "$(t step_cli)"
 install -m 755 "$APP_DIR/deploy/ts3web" /usr/local/bin/ts3web
 mkdir -p "$CONF_DIR"
 {
-  echo "# TS3 Webinterface instance – written by install.sh"
+  echo "# TS3wi Rewired instance – written by install.sh"
   echo "APP_DIR='$APP_DIR'"
   echo "APP_USER='$APP_USER'"
   echo "SERVICE='$SERVICE'"

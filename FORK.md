@@ -1,4 +1,4 @@
-# Fork flessinglabs/ts3-webinterface
+# TS3wi Rewired – Änderungen gegenüber dem Original
 
 Fork von [dinh1405/ts3-Webinterface](https://github.com/dinh1405/ts3-Webinterface) (MIT), Stand 1.8.0.
 

@@ -12,7 +12,7 @@ import { config } from '../config.js';
 import { HttpError } from './errors.js';
 import { getUser, listPasskeysRaw, addPasskey, findUserByCredential, bumpPasskey } from './users.js';
 
-export const RP_NAME = 'TS3 Webinterface';
+export const RP_NAME = 'TS3wi Rewired';
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const ALGORITHMS = [-7, -257]; // ES256, RS256 – keine Post-Quantum-Algorithmen (experimentell in Node)
 const challenges = new Map();

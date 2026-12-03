@@ -19,7 +19,7 @@ import { audit } from './audit.js';
 import { notify } from './notify.js';
 import { ts } from './locale.js';
 
-export const REPO = process.env.TS3WI_REPO || 'dinh1405/ts3-Webinterface';
+export const REPO = process.env.TS3WI_REPO || 'FlessingLabs/TS3wi-Rewired';
 const FEED_URL = process.env.TS3WI_UPDATE_FEED || `https://api.github.com/repos/${REPO}/releases/latest`;
 const TAG_URL = (v) => (process.env.TS3WI_UPDATE_FEED ? null : `https://api.github.com/repos/${REPO}/releases/tags/v${v}`);
 const VERSION_FILE = path.join(ROOT_DIR, 'VERSION');

@@ -76,7 +76,7 @@ const de = {
   'nav.account': 'Mein Konto',
 
   // Layout / Seitenleiste
-  'layout.appName': 'TS3 Webinterface',
+  'layout.appName': 'TS3wi Rewired',
   'layout.defaultServer': 'TeamSpeak 3 Server',
   'layout.process': 'Prozess',
   'layout.query': 'ServerQuery',

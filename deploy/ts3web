@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# ts3web – command-line helper for a TS3 Webinterface installation
+# ts3web – command-line helper for a TS3wi Rewired installation
 #   ts3web [-s <service>] <command>
 #
 # Instances are described in /etc/ts3-webinterface/<service>.conf (written by install.sh).
@@ -14,7 +14,7 @@ CONF="$CONF_DIR/$SERVICE.conf"
 
 usage() {
   cat <<EOF
-ts3web – TS3 Webinterface helper (instance: $SERVICE)
+ts3web – TS3wi Rewired helper (instance: $SERVICE)
 
   ts3web status                     Service, health, version, TeamSpeak connection
   ts3web start|stop|restart         Control the webinterface service (not the TeamSpeak server)
@@ -85,7 +85,7 @@ case $CMD in
     while [[ $# -gt 0 ]]; do case $1 in --version) ver=$2; shift 2 ;; *) shift ;; esac; done
     tmp=$(mktemp -d /tmp/ts3web-update.XXXXXX)
     trap 'rm -rf "$tmp"' EXIT
-    repo=${REPO:-dinh1405/ts3-Webinterface}
+    repo=${REPO:-FlessingLabs/TS3wi-Rewired}
     if [[ -z $ver ]]; then
       ver=$(curl -fsSL -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$repo/releases/latest" | sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -1 || true)
       [[ -n $ver ]] || die "Could not determine the latest version."

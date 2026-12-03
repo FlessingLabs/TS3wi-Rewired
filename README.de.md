@@ -1,6 +1,15 @@
-# TS3 Webinterface
+# TS3wi Rewired
 
 [English](README.md) · **Deutsch**
+
+> **TS3wi Rewired** ist eine unabhängige Weiterentwicklung von [ts3-Webinterface](https://github.com/dinh1405/ts3-Webinterface)
+> von Maximilian Barth (MIT-Lizenz). Die Erweiterungen stammen von [FlessingLabs](https://github.com/FlessingLabs) – siehe
+> [FORK.md](FORK.md) und das [Changelog](CHANGELOG.md). Nicht verwandt mit dem früheren PHP-„ts3wi“ von Psychokiller und
+> nicht mit der TeamSpeak Systems GmbH verbunden.
+>
+> **Neu gegenüber dem Original:** zuverlässiger Wechsel des virtuellen Servers, virtuelle Server anlegen/löschen, Statistik
+> über alle Server, externe Backup-Ziele (Google Drive, FTP/FTPS), Snapshot-Backups aller Server, Nur-lesend-Modus für
+> Panels (AMP, Pterodactyl …), Sicherheitskorrekturen (2FA-Umgehung, sicheres Entpacken von ZIPs).
 
 Modernes Webinterface zur Verwaltung eines **TeamSpeak-3-Servers** – Node.js/Express-Backend mit ServerQuery-Anbindung,
 React-Oberfläche (dunkles und helles Design, responsive), vollständig in **Deutsch und Englisch**.
@@ -53,7 +62,7 @@ Alle Screenshots zeigen einen Demo-Server mit erfundenen Daten.
 Auf dem Server, auf dem der TeamSpeak-3-Server läuft (oder laufen soll):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dinh1405/ts3-Webinterface/main/deploy/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/FlessingLabs/TS3wi-Rewired/main/deploy/install.sh | sudo bash
 ```
 
 > Minimal-Images und Container (Debian minimal, LXC, Proxmox-Vorlagen) haben oft weder `curl` noch `sudo`
@@ -67,7 +76,7 @@ Danach meldest du dich mit dem angelegten Administrator-Konto an.
 Ohne Rückfragen (kein nginx, erreichbar auf Port 8088, deutsch):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dinh1405/ts3-Webinterface/main/deploy/install.sh | sudo bash -s -- --yes --no-nginx --host 0.0.0.0 --lang de
+curl -fsSL https://raw.githubusercontent.com/FlessingLabs/TS3wi-Rewired/main/deploy/install.sh | sudo bash -s -- --yes --no-nginx --host 0.0.0.0 --lang de
 ```
 
 Alle Optionen: `bash install.sh --help` (`--dir`, `--user`, `--port`, `--host`, `--nginx <Domain>`, `--no-nginx`, `--no-firewall`, `--service-name`, `--version`, `--from-file`, `--update`, `--uninstall`, …).
@@ -164,7 +173,7 @@ Ohne Installer (beliebiges Linux, macOS, Windows zur Entwicklung):
 
 ```bash
 # 1. Release-Paket
-curl -fsSLO https://github.com/dinh1405/ts3-Webinterface/releases/latest/download/ts3-webinterface-latest.tar.gz
+curl -fsSLO https://github.com/FlessingLabs/TS3wi-Rewired/releases/latest/download/ts3-webinterface-latest.tar.gz
 tar -xzf ts3-webinterface-latest.tar.gz && cd ts3-webinterface-*/
 npm ci --omit=dev
 
@@ -232,11 +241,11 @@ Benachrichtigung verschickt.
 
 ## Docker
 
-Image `ghcr.io/dinh1405/ts3-webinterface` (Tags `latest`, `1.5`, `1.5.0`; linux/amd64 und arm64). Empfohlen ist der Betrieb neben
+Image `ghcr.io/flessinglabs/ts3wi-rewired` (Tags `latest`, `1.5`, `1.5.0`; linux/amd64 und arm64). Empfohlen ist der Betrieb neben
 dem offiziellen TeamSpeak-Image mit [`docker-compose.yml`](docker-compose.yml):
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/dinh1405/ts3-Webinterface/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/FlessingLabs/TS3wi-Rewired/main/docker-compose.yml
 docker compose up -d
 docker compose logs webinterface | grep "setup token"   # dann http://<host>:8088/setup öffnen
 docker compose logs teamspeak | grep "password="         # serveradmin-Passwort für den Assistenten (Host „teamspeak“, Port 10011)
@@ -259,7 +268,7 @@ Allein gegen einen vorhandenen TeamSpeak-Server:
 
 ```bash
 docker run -d --name ts3-webinterface -p 8088:8088 -v ts3wi-data:/data -v ts3wi-backups:/backups \
-  -e TS3_QUERY_HOST=<ts3-host> -e PUBLIC_URL=https://ts.example.org ghcr.io/dinh1405/ts3-webinterface:latest
+  -e TS3_QUERY_HOST=<ts3-host> -e PUBLIC_URL=https://ts.example.org ghcr.io/flessinglabs/ts3wi-rewired:latest
 ```
 
 Die Adresse des Containers in `query_ip_allowlist.txt` auf dem TeamSpeak-Host eintragen; hinter einem Reverse-Proxy `TRUST_PROXY=1` setzen.

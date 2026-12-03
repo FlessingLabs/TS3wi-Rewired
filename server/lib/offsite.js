@@ -85,7 +85,7 @@ async function gEnsureFolder() {
   const res = await gfetch(`${DRIVE}/files?fields=id`, {
     method: 'POST',
     headers: { 'content-type': 'application/json; charset=UTF-8' },
-    body: JSON.stringify({ name: g.folderName || 'TS3-Webinterface Backups', mimeType: 'application/vnd.google-apps.folder' }),
+    body: JSON.stringify({ name: g.folderName || 'TS3wi Rewired Backups', mimeType: 'application/vnd.google-apps.folder' }),
   });
   const { id } = await res.json();
   await patchTarget('gdrive', { folderId: id });
@@ -342,7 +342,7 @@ export async function saveOffsite(body) {
       enabled: body.gdrive.enabled,
       clientId,
       clientSecret: keep(body.gdrive.clientSecret, cur.gdrive.clientSecret),
-      folderName: String(body.gdrive.folderName || '').trim() || 'TS3-Webinterface Backups',
+      folderName: String(body.gdrive.folderName || '').trim() || 'TS3wi Rewired Backups',
       keep: body.gdrive.keep,
       ...(clientChanged ? { refreshToken: '', folderId: '', account: '' } : {}),
     },

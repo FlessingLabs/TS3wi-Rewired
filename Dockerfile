@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# TS3 Webinterface – container image.
+# TS3wi Rewired – container image.
 #   docker build -t ts3-webinterface .
 #   docker run -d -p 8088:8088 -v ts3wi-data:/data -v ts3wi-backups:/backups -e TS3_QUERY_HOST=<host> ts3-webinterface
 # See docker-compose.yml for the recommended setup together with the official teamspeak image.
@@ -44,7 +44,7 @@ ENV NODE_ENV=production \
 USER ts3web
 EXPOSE 8088
 VOLUME ["/data", "/backups"]
-# HOST may bind a single address (e.g. HOST=192.168.10.59 with network_mode host) – probe that one, not always 127.0.0.1
+# HOST may bind a single address (e.g. HOST=192.0.2.10 with network_mode host) – probe that one, not always 127.0.0.1
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD h="${HOST:-127.0.0.1}"; case "$h" in 0.0.0.0|::|"") h=127.0.0.1;; *:*) h="[$h]";; esac; curl -fsS "http://$h:${PORT}/api/health" || exit 1
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "server/index.js"]
