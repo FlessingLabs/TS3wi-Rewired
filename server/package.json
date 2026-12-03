@@ -11,6 +11,7 @@
   "dependencies": {
     "@simplewebauthn/server": "^14.0.1",
     "archiver": "^8.0.0",
+    "basic-ftp": "^5.3.1",
     "bcryptjs": "^3.0.3",
     "busboy": "^1.6.0",
     "cookie-parser": "^1.4.7",
