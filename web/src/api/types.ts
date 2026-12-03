@@ -300,11 +300,25 @@ export interface BackupSchedule {
   keep: number;
   includeLogs: boolean;
   includeSnapshot?: boolean;
+  kind?: 'full' | 'snapshot';
   timezone: string;
   cron: string | null;
   nextRun: string | null;
-  lastRun: { at: string; ok: boolean; backupId: string | null; size: number; deleted: string[]; error: string | null } | null;
+  lastRun: { at: string; ok: boolean; kind?: 'full' | 'snapshot'; backupId: string | null; size: number; deleted: string[]; offsite?: { target: OffsiteTarget; ok: boolean; error: string | null }[]; error: string | null } | null;
   running: boolean;
+}
+
+export type OffsiteTarget = 'gdrive' | 'ftp';
+
+export interface OffsiteStatusEntry { at: string; ok: boolean; file: string; error: string | null; durationMs: number; deleted: string[] }
+
+export interface OffsiteSettings {
+  uploadBackups: boolean;
+  uploadSnapshots: boolean;
+  gdrive: { enabled: boolean; clientId: string; clientSecret: string; folderName: string; keep: number; connected: boolean; account: string };
+  ftp: { enabled: boolean; protocol: 'ftp' | 'ftps' | 'ftps-implicit'; host: string; port: number; user: string; password: string; dir: string; insecureTls: boolean; keep: number };
+  status: Partial<Record<OffsiteTarget, OffsiteStatusEntry>>;
+  gdriveAuth: { userCode: string; verificationUrl: string; interval: number; expiresAt: string } | null;
 }
 
 export interface Snapshot {

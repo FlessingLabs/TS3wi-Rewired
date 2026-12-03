@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fork 1.8.0-fl4 – 2026-12-03
+- Added: external backup targets Google Drive (device flow, drive.file scope) and FTP/FTPS with per-target retention; automatic upload after creating backups/snapshots and manual upload per entry.
+- Added: scheduled backups can be snapshot-only (works without access to the TeamSpeak directory).
+
 ### Fork 1.8.0-fl3 – 2026-12-03
 - Fixed: switching the virtual server could be undone by the late close event of the previous ServerQuery connection; the switch endpoint now waits until the new connection is on the target server.
 - Fixed: availability in the statistics was 0 % (red) without process control; servers reached via ServerQuery now count as available (also for older samples).

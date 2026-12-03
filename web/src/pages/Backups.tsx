@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Archive, CalendarClock, Camera, Download, History, Info, Play, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { Archive, CalendarClock, Camera, CloudUpload, Download, History, Info, Play, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { api, errorMessage } from '../api/client';
-import type { Backup, BackupSchedule, Snapshot } from '../api/types';
+import type { Backup, BackupSchedule, OffsiteSettings, OffsiteTarget, Snapshot } from '../api/types';
+import { OffsiteCard } from '../components/OffsiteCard';
 import { useAuth } from '../lib/auth';
 import { formatBytes, formatDate, formatDurationMs, formatRelative, formatTime, weekdayNames } from '../lib/format';
 import { td, useT } from '../i18n';
@@ -12,6 +13,26 @@ import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorBox, Field, FullPa
 
 const TRIGGER_TONE: Record<string, 'accent' | 'success' | 'warning' | 'neutral' | 'info'> = { manual: 'accent', schedule: 'success', 'pre-restore': 'warning', 'pre-update': 'warning', upload: 'info', unknown: 'neutral' };
 const triggerLabel = (trigger: string) => td(`backups.trigger.${trigger}`, undefined, trigger);
+
+/** fl4: Hochladen eines vorhandenen Backups/Snapshots auf die aktiven externen Ziele. */
+function useOffsiteUpload(kind: 'backup' | 'snapshot') {
+  const { t } = useT();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['backups', 'offsite'], queryFn: () => api.get<OffsiteSettings>('/api/backups/offsite') });
+  const active = Boolean(q.data && ((q.data.gdrive.enabled && q.data.gdrive.connected) || (q.data.ftp.enabled && q.data.ftp.host)));
+  const m = useMutation({
+    mutationFn: (id: string) => api.post<{ results: { target: OffsiteTarget; ok: boolean; error: string | null }[] }>(kind === 'backup' ? `/api/backups/${encodeURIComponent(id)}/offsite` : `/api/backups/snapshots/${encodeURIComponent(id)}/offsite`, {}),
+    onSuccess: (r) => {
+      for (const x of r.results) {
+        const name = t(`offsite.target.${x.target}`);
+        if (x.ok) toast.success(t('offsite.uploaded', { target: name })); else toast.error(`${name}: ${x.error}`);
+      }
+      qc.invalidateQueries({ queryKey: ['backups', 'offsite'] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return { active, m };
+}
 
 export default function BackupsPage() {
   const { can } = useAuth(); const canWrite = can('backups.manage'); const isAdmin = can('backups.restore'); const canDownload = can('backups.download');
@@ -27,6 +48,7 @@ export default function BackupsPage() {
   const [restoreResult, setRestoreResult] = useState<{ steps: { ts: string; msg: string }[]; safetyBackup?: string; snapshotId?: string | null } | null>(null);
   const [detail, setDetail] = useState<Backup | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const offUp = useOffsiteUpload('backup');
 
   const backups = useQuery({
     queryKey: ['backups'],
@@ -100,6 +122,7 @@ export default function BackupsPage() {
                           <div className="flex justify-end gap-1">
                             <Button size="sm" variant="ghost" icon={Info} title={t('backups.details')} onClick={() => setDetail(b)} />
                             {canDownload && <a className="btn btn-secondary btn-sm" href={`/api/backups/${encodeURIComponent(b.id)}/download`} title={t('files.downloadTitle')}><Download className="h-3.5 w-3.5" /></a>}
+                            {canWrite && offUp.active && <Button size="sm" variant="ghost" icon={CloudUpload} title={t('offsite.uploadNow')} loading={offUp.m.isPending && offUp.m.variables === b.id} onClick={() => offUp.m.mutate(b.id)} />}
                             {isAdmin && <Button size="sm" variant="warning" icon={History} onClick={() => setRestoreId(b.id)} disabled={Boolean(d.restoring || d.running)}>Restore</Button>}
                             {canWrite && <Button size="sm" variant="ghost" icon={Trash2} title={t('common.delete')} onClick={() => setDeleteId(b.id)} />}
                           </div>
@@ -113,7 +136,10 @@ export default function BackupsPage() {
           </Card>
           <SnapshotsCard />
         </div>
-        <ScheduleCard />
+        <div className="space-y-4">
+          <ScheduleCard />
+          <OffsiteCard />
+        </div>
       </div>
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title={t('backups.create')} size="sm"
@@ -163,7 +189,7 @@ function ScheduleCard() {
   const s = form ?? q.data?.schedule;
 
   const save = useMutation({
-    mutationFn: () => api.put<{ schedule: BackupSchedule }>('/api/backups/schedule', { enabled: s!.enabled, frequency: s!.frequency, time: s!.time, weekday: s!.weekday, keep: s!.keep, includeLogs: s!.includeLogs, includeSnapshot: Boolean(s!.includeSnapshot), timezone: s!.timezone }),
+    mutationFn: () => api.put<{ schedule: BackupSchedule }>('/api/backups/schedule', { enabled: s!.enabled, frequency: s!.frequency, time: s!.time, weekday: s!.weekday, keep: s!.keep, includeLogs: s!.includeLogs, includeSnapshot: Boolean(s!.includeSnapshot), kind: s!.kind || 'full', timezone: s!.timezone }),
     onSuccess: () => { toast.success(t('backups.scheduleSaved')); setForm(null); qc.invalidateQueries({ queryKey: ['backups', 'schedule'] }); },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -181,6 +207,12 @@ function ScheduleCard() {
     <Card title={<span className="flex items-center gap-2"><CalendarClock className="h-4 w-4 text-indigo-400" /> {t('backups.autoTitle')}</span>} subtitle={t('backups.autoSub')}>
       <div className="space-y-4">
         <Toggle checked={Boolean(s.enabled)} onChange={(v) => set({ enabled: v })} disabled={disabled} label={t('backups.scheduleActive')} />
+        <Field label={t('backups.kind')} hint={s.kind === 'snapshot' ? t('backups.kindSnapshotHint') : t('backups.kindFullHint')}>
+          <select className="input" value={s.kind || 'full'} disabled={disabled} onChange={(e) => set({ kind: e.target.value as 'full' | 'snapshot' })}>
+            <option value="full">{t('backups.kindFull')}</option>
+            <option value="snapshot">{t('backups.kindSnapshot')}</option>
+          </select>
+        </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('backups.frequency')}>
             <select className="input" value={s.frequency} disabled={disabled} onChange={(e) => set({ frequency: e.target.value as 'daily' | 'weekly' })}>
@@ -199,8 +231,10 @@ function ScheduleCard() {
           <Field label={t('backups.keep')} hint={t('backups.keepHint')}><input className="input" type="number" min={1} max={365} value={s.keep} disabled={disabled} onChange={(e) => set({ keep: Number(e.target.value) })} /></Field>
           <Field label={t('wizard.language.timezone')} className="col-span-2"><input className="input" value={s.timezone} disabled={disabled} onChange={(e) => set({ timezone: e.target.value })} /></Field>
         </div>
-        <Toggle checked={Boolean(s.includeLogs)} onChange={(v) => set({ includeLogs: v })} disabled={disabled} label={t('backups.includeLogs')} />
-        <Toggle checked={Boolean(s.includeSnapshot)} onChange={(v) => set({ includeSnapshot: v })} disabled={disabled} label={t('backups.includeSnapshot')} description={t('backups.includeSnapshotHint')} />
+        {s.kind !== 'snapshot' && <>
+          <Toggle checked={Boolean(s.includeLogs)} onChange={(v) => set({ includeLogs: v })} disabled={disabled} label={t('backups.includeLogs')} />
+          <Toggle checked={Boolean(s.includeSnapshot)} onChange={(v) => set({ includeSnapshot: v })} disabled={disabled} label={t('backups.includeSnapshot')} description={t('backups.includeSnapshotHint')} />
+        </>}
         <div className="rounded-lg bg-slate-950/60 p-3 text-xs text-slate-400">
           <p>{t('backups.nextRun')}: <span className="text-slate-200">{q.data?.schedule.nextRun ? `${formatDate(q.data.schedule.nextRun)} (${formatRelative(q.data.schedule.nextRun)})` : t('backups.notScheduled')}</span></p>
           {q.data?.schedule.cron && <p>Cron: <span className="font-mono text-slate-300">{q.data.schedule.cron}</span></p>}
@@ -208,6 +242,7 @@ function ScheduleCard() {
             <p className="mt-1">{t('backups.lastRun')}: <StatusText tone={q.data.schedule.lastRun.ok ? 'success' : 'danger'}>{q.data.schedule.lastRun.ok ? t('system.upd.success') : t('system.upd.failed')}</StatusText> {formatRelative(q.data.schedule.lastRun.at)}
               {q.data.schedule.lastRun.backupId && <span className="block font-mono text-[11px] text-slate-500">{q.data.schedule.lastRun.backupId}</span>}
               {q.data.schedule.lastRun.error && <StatusText tone="danger" className="block">{q.data.schedule.lastRun.error}</StatusText>}
+              {q.data.schedule.lastRun.offsite?.map((o) => <StatusText key={o.target} tone={o.ok ? 'success' : 'danger'} className="block">{t(`offsite.target.${o.target}`)}: {o.ok ? t('system.upd.success') : o.error}</StatusText>)}
             </p>
           )}
         </div>
@@ -228,6 +263,7 @@ function SnapshotsCard() {
   const [deployId, setDeployId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const inv = () => qc.invalidateQueries({ queryKey: ['backups', 'snapshots'] });
+  const offUp = useOffsiteUpload('snapshot');
 
   const create = useMutation({ mutationFn: () => api.post('/api/backups/snapshots'), onSuccess: () => { toast.success(t('backups.snapshotCreated')); inv(); }, onError: (e) => toast.error(errorMessage(e)) });
   const del = useMutation({ mutationFn: (id: string) => api.delete(`/api/backups/snapshots/${id}`), onSuccess: () => { toast.success(t('backups.snapshotDeleted')); setDeleteId(null); inv(); }, onError: (e) => toast.error(errorMessage(e)) });
@@ -255,6 +291,7 @@ function SnapshotsCard() {
                 <td>
                   <div className="flex justify-end gap-1">
                     {canDownload && <a className="btn btn-secondary btn-sm" href={`/api/backups/snapshots/${encodeURIComponent(s.id)}/download`}><Download className="h-3.5 w-3.5" /></a>}
+                    {canWrite && offUp.active && <Button size="sm" variant="ghost" icon={CloudUpload} title={t('offsite.uploadNow')} loading={offUp.m.isPending && offUp.m.variables === s.id} onClick={() => offUp.m.mutate(s.id)} />}
                     {isAdmin && <Button size="sm" variant="warning" icon={History} onClick={() => setDeployId(s.id)}>{t('backups.deploy')}</Button>}
                     {canWrite && <Button size="sm" variant="ghost" icon={Trash2} onClick={() => setDeleteId(s.id)} />}
                   </div>

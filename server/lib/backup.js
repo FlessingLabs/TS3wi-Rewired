@@ -521,8 +521,8 @@ export async function fetchSnapshotData(ts, { username = 'system', id = `snapsho
   };
 }
 
-export async function createSnapshot({ username = 'system' } = {}) {
-  const data = await fetchSnapshotData(ts3.get(), { username });
+export async function createSnapshot({ username = 'system', trigger = 'manual' } = {}) {
+  const data = await fetchSnapshotData(ts3.get(), { username, id: `snapshot_${stamp()}${trigger === 'schedule' ? '_auto' : ''}` });
   await fsp.writeFile(path.join(snapshotDir(), `${data.id}.json`), JSON.stringify(data, null, 2));
   return snapshotMeta(data, JSON.stringify(data).length);
 }
@@ -555,6 +555,14 @@ export function snapshotPath(id) {
 
 export async function deleteSnapshot(id) {
   await fsp.rm(snapshotPath(id), { force: true });
+}
+
+/** Löscht die ältesten automatischen Snapshots, sodass höchstens `keep` übrig bleiben (fl4). */
+export async function applySnapshotRetention(keep) {
+  if (!keep || keep < 1) return [];
+  const toDelete = (await listSnapshots()).filter((s) => s.id.endsWith('_auto')).slice(keep);
+  for (const s of toDelete) await deleteSnapshot(s.id);
+  return toDelete.map((s) => s.id);
 }
 
 export async function deploySnapshot({ id, data }) {

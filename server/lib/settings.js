@@ -14,8 +14,17 @@ export const DEFAULT_SETTINGS = {
     keep: 7,
     includeLogs: false,
     includeSnapshot: false,
+    kind: 'full', // full = ZIP des TS3-Ordners (braucht ts3.dir) | snapshot = nur ServerQuery-Snapshot (fl4)
   },
   lastScheduledBackup: null,
+  // fl4: externe Backup-Ziele (Zugangsdaten nur hier, in der Oberfläche maskiert)
+  offsite: {
+    uploadBackups: true,
+    uploadSnapshots: true,
+    gdrive: { enabled: false, clientId: '', clientSecret: '', refreshToken: '', folderName: 'TS3-Webinterface Backups', folderId: '', account: '', keep: 14 },
+    ftp: { enabled: false, protocol: 'ftps', host: '', port: 21, user: '', password: '', dir: 'ts3wi-backups', insecureTls: false, keep: 14 },
+  },
+  offsiteStatus: {},
   autoUpdate: {
     enabled: false,
     frequency: 'daily', // daily | weekly

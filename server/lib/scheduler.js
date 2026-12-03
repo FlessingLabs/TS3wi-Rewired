@@ -1,6 +1,7 @@
 import * as cron from 'node-cron';
 import { getSettings, updateSettings } from './settings.js';
-import { createBackup, applyRetention } from './backup.js';
+import { createBackup, applyRetention, createSnapshot, applySnapshotRetention, backupPath, snapshotPath } from './backup.js';
+import { autoUpload } from './offsite.js';
 import { runAutoUpdate } from './autoupdate.js';
 import { audit } from './audit.js';
 import { notify } from './notify.js';
@@ -69,11 +70,24 @@ export async function runScheduledBackup(trigger = 'schedule') {
   const s = getSettings();
   let result;
   try {
-    const meta = await createBackup({ includeLogs: s.backupSchedule.includeLogs, includeSnapshot: Boolean(s.backupSchedule.includeSnapshot), trigger, username: 'system' });
-    const deleted = await applyRetention(s.backupSchedule.keep);
-    result = { at: new Date().toISOString(), ok: true, backupId: meta.id, size: meta.size, deleted, error: null };
-    audit(null, 'backup.scheduled', { backupId: meta.id, size: meta.size, deleted }, true);
+    const snapshotOnly = s.backupSchedule.kind === 'snapshot';
+    let meta;
+    let deleted;
+    let offsite;
+    if (snapshotOnly) {
+      meta = await createSnapshot({ username: 'system', trigger: 'schedule' });
+      deleted = await applySnapshotRetention(s.backupSchedule.keep);
+      offsite = await autoUpload('snapshot', snapshotPath(meta.id), `${meta.id}.json`);
+    } else {
+      meta = await createBackup({ includeLogs: s.backupSchedule.includeLogs, includeSnapshot: Boolean(s.backupSchedule.includeSnapshot), trigger, username: 'system' });
+      deleted = await applyRetention(s.backupSchedule.keep);
+      offsite = await autoUpload('backup', backupPath(meta.id), `${meta.id}.zip`);
+    }
+    const offsiteSummary = offsite.map((r) => ({ target: r.target, ok: r.ok, error: r.error }));
+    result = { at: new Date().toISOString(), ok: true, kind: snapshotOnly ? 'snapshot' : 'full', backupId: meta.id, size: meta.size, deleted, offsite: offsiteSummary, error: null };
+    audit(null, 'backup.scheduled', { backupId: meta.id, size: meta.size, deleted, offsite: offsiteSummary }, true);
     notify('backupDone', { id: meta.id, size: (meta.size / 1048576).toFixed(1), deletedList: deleted.join(', ') });
+    for (const r of offsite.filter((x) => !x.ok)) notify('backupFailed', { error: ts('offsite.uploadFailed', { target: ts(`offsite.target.${r.target}`), error: r.error }) });
   } catch (e) {
     result = { at: new Date().toISOString(), ok: false, backupId: null, size: 0, deleted: [], error: e.message };
     audit(null, 'backup.scheduled', { error: e.message }, false);

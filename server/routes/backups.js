@@ -13,9 +13,18 @@ import {
 import { getScheduleInfo, applySchedule, runScheduledBackup } from '../lib/scheduler.js';
 import { updateSettings } from '../lib/settings.js';
 import { audit } from '../lib/audit.js';
+import { autoUpload, uploadToTargets, testTarget, listRemote, maskedOffsite, saveOffsite, gdriveStartAuth, gdrivePollAuth, gdriveDisconnect, TARGETS } from '../lib/offsite.js';
 import { config } from '../config.js';
 
 const router = Router();
+
+/** Nach manuellem Erstellen im Hintergrund hochladen (Antwort wartet nicht darauf). */
+function backgroundUpload(req, kind, file, name) {
+  const who = { user: req.user, ip: req.ip, headers: req.headers };
+  autoUpload(kind, file, name)
+    .then((results) => { for (const r of results) audit(who, 'offsite.upload', { target: r.target, file: name, error: r.error || undefined }, r.ok); })
+    .catch((e) => console.error('[offsite] background upload:', e.message));
+}
 
 router.get('/', requireCap('backups.view'), asyncHandler(async (req, res) => {
   res.json({ backups: await listBackups(), ...backupState(), dir: config.backupDir });
@@ -26,6 +35,7 @@ router.post('/', requireCap('backups.manage'), asyncHandler(async (req, res) => 
   try {
     const meta = await createBackup({ includeLogs, includeSnapshot, label, trigger: 'manual', username: req.user.username });
     audit(req, 'backup.create', { id: meta.id, size: meta.size, includeLogs, includeSnapshot });
+    backgroundUpload(req, 'backup', backupPath(meta.id), `${meta.id}.zip`);
     res.json({ ok: true, backup: meta });
   } catch (e) {
     audit(req, 'backup.create', { error: e.message }, false);
@@ -47,6 +57,7 @@ router.put('/schedule', requireCap('backups.manage'), asyncHandler(async (req, r
     keep: z.coerce.number().int().min(1).max(365).default(7),
     includeLogs: z.boolean().default(false),
     includeSnapshot: z.boolean().default(false),
+    kind: z.enum(['full', 'snapshot']).default('full'),
     timezone: z.string().max(64).optional(),
   }).parse(req.body);
   const { timezone, ...schedule } = body;
@@ -110,6 +121,89 @@ router.post('/upload', requireCap('backups.restore'), (req, res, next) => {
   req.pipe(bb);
 });
 
+/* ---- Externe Ziele (fl4) ---- */
+const targetSchema = z.object({ target: z.enum(TARGETS) });
+
+router.get('/offsite', requireCap('backups.view'), (req, res) => {
+  res.json(maskedOffsite());
+});
+
+router.put('/offsite', requireCap('system.manage'), asyncHandler(async (req, res) => {
+  const keep = z.coerce.number().int().min(0).max(1000);
+  const body = z.object({
+    uploadBackups: z.boolean(),
+    uploadSnapshots: z.boolean(),
+    gdrive: z.object({ enabled: z.boolean(), clientId: z.string().max(300), clientSecret: z.string().max(300), folderName: z.string().max(120), keep }),
+    ftp: z.object({
+      enabled: z.boolean(),
+      protocol: z.enum(['ftp', 'ftps', 'ftps-implicit']),
+      host: z.string().max(253).regex(/^[A-Za-z0-9.:[\]-]*$/, 'host'),
+      port: z.coerce.number().int().min(1).max(65535),
+      user: z.string().max(200),
+      password: z.string().max(300),
+      dir: z.string().max(300).regex(/^[^\0\r\n]*$/),
+      insecureTls: z.boolean(),
+      keep,
+    }),
+  }).parse(req.body);
+  const out = await saveOffsite(body);
+  audit(req, 'offsite.settings', { uploadBackups: body.uploadBackups, uploadSnapshots: body.uploadSnapshots, gdrive: body.gdrive.enabled, ftp: body.ftp.enabled, ftpHost: body.ftp.host, ftpProtocol: body.ftp.protocol });
+  res.json(out);
+}));
+
+router.post('/offsite/test', requireCap('system.manage'), asyncHandler(async (req, res) => {
+  const { target } = targetSchema.parse(req.body);
+  try {
+    const r = await testTarget(target);
+    audit(req, 'offsite.test', { target, files: r.files });
+    res.json(r);
+  } catch (e) {
+    audit(req, 'offsite.test', { target, error: e.message }, false);
+    if (e instanceof HttpError) throw e;
+    throw new HttpError(502, 'offsite.testFailed', { reason: e.message });
+  }
+}));
+
+router.get('/offsite/files', requireCap('backups.view'), asyncHandler(async (req, res) => {
+  const { target } = targetSchema.parse(req.query);
+  try {
+    res.json({ files: await listRemote(target) });
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    throw new HttpError(502, 'offsite.testFailed', { reason: e.message });
+  }
+}));
+
+router.post('/offsite/gdrive/auth', requireCap('system.manage'), asyncHandler(async (req, res) => {
+  const auth = await gdriveStartAuth();
+  audit(req, 'offsite.gdrive.auth', { started: true });
+  res.json({ auth });
+}));
+
+router.get('/offsite/gdrive/auth', requireCap('system.manage'), asyncHandler(async (req, res) => {
+  const r = await gdrivePollAuth();
+  if (r.state === 'connected' && r.account !== undefined) audit(req, 'offsite.gdrive.connected', { account: r.account });
+  res.json(r);
+}));
+
+router.post('/offsite/gdrive/disconnect', requireCap('system.manage'), asyncHandler(async (req, res) => {
+  await gdriveDisconnect();
+  audit(req, 'offsite.gdrive.disconnect', {});
+  res.json(maskedOffsite());
+}));
+
+async function manualUpload(req, res, kind, file, name) {
+  const { targets } = z.object({ targets: z.array(z.enum(TARGETS)).optional() }).parse(req.body || {});
+  const results = await uploadToTargets(file, name, targets);
+  for (const r of results) audit(req, 'offsite.upload', { target: r.target, file: name, error: r.error || undefined }, r.ok);
+  if (results.length === 0) throw new HttpError(400, 'offsite.noTargets');
+  res.json({ results });
+}
+
+router.post('/snapshots/:id/offsite', requireCap('backups.manage'), asyncHandler(async (req, res) => {
+  await manualUpload(req, res, 'snapshot', snapshotPath(req.params.id), `${req.params.id}.json`);
+}));
+
 /* ---- Snapshots ---- */
 router.get('/snapshots', requireCap('backups.view'), asyncHandler(async (req, res) => {
   res.json({ snapshots: await listSnapshots() });
@@ -118,6 +212,7 @@ router.get('/snapshots', requireCap('backups.view'), asyncHandler(async (req, re
 router.post('/snapshots', requireCap('backups.manage'), asyncHandler(async (req, res) => {
   const meta = await createSnapshot({ username: req.user.username });
   audit(req, 'snapshot.create', { id: meta.id });
+  backgroundUpload(req, 'snapshot', snapshotPath(meta.id), `${meta.id}.json`);
   res.json({ ok: true, snapshot: meta });
 }));
 
@@ -146,6 +241,10 @@ router.post('/snapshots/deploy', requireCap('backups.restore'), asyncHandler(asy
 }));
 
 /* ---- Einzelne Backups ---- */
+router.post('/:id/offsite', requireCap('backups.manage'), asyncHandler(async (req, res) => {
+  await manualUpload(req, res, 'backup', backupPath(req.params.id), `${req.params.id}.zip`);
+}));
+
 router.get('/:id/download', requireCap('backups.download'), asyncHandler(async (req, res) => {
   const p = backupPath(req.params.id);
   audit(req, 'backup.download', { id: req.params.id });
