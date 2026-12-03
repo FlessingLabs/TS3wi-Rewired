@@ -12,7 +12,7 @@ let admin;
 describe('read-only TeamSpeak directory and snapshots of all servers', () => {
   beforeAll(async () => {
     fs.mkdirSync(path.join(ts3Dir, 'files', 'virtualserver_1'), { recursive: true });
-    fs.writeFileSync(path.join(ts3Dir, 'ts3server.ini'), 'query_port=10011\n');
+    fs.writeFileSync(path.join(ts3Dir, 'teamspeak3server.ini'), 'query_port=10011\n'); // Name wie bei AMP
     fq = await withFakeQuery();
     const { applyConfig } = await import('../../server/config.js');
     await applyConfig({ ts3: { dir: ts3Dir, controlMode: 'none' } });
@@ -26,7 +26,7 @@ describe('read-only TeamSpeak directory and snapshots of all servers', () => {
     expect(ts3DirAccess()).toMatchObject({ configured: true, readable: true, writable: false, forcedReadOnly: true });
     const created = await admin.post('/api/backups', { label: 'ro' });
     expect(created.status).toBe(200);
-    expect(created.body.backup.contents).toContain('ts3server.ini');
+    expect(created.body.backup.contents).toContain('teamspeak3server.ini');
     const list = await admin.get('/api/backups');
     expect(list.body.ts3Dir).toMatchObject({ writable: false });
   });

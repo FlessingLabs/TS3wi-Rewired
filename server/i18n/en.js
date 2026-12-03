@@ -95,6 +95,8 @@ export default {
   'backup.stopFailed': 'Server could not be stopped: {output}',
   'backup.startFailed': 'Server could not be started: {output}',
   'backup.snapshotNotFound': 'Snapshot not found',
+  'backup.filesNotReadable': 'The directory {dir} is not readable – the web interface needs read access (with panels such as AMP: run the container with --user <uid>:<gid> of the panel user)',
+  'backup.note.logsNotReadable': 'Logs skipped: directory not readable',
   'backup.dirReadOnly': 'The TeamSpeak directory is mounted read-only – restore through your panel (e.g. AMP) or manually',
   'update.dirReadOnly': 'The TeamSpeak directory is mounted read-only – update through your panel (e.g. AMP)',
   'autoupdate.summary.readOnly': 'TeamSpeak directory is read-only (updates via your panel)',

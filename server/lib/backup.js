@@ -25,6 +25,29 @@ const CONFIG_FILES = [
   '.ts3server_license_accepted',
 ];
 
+/**
+ * Konfigurationsdateien im TS3-Ordner: feste Liste plus jede *.ini im Hauptordner (fl4 – Panels wie AMP
+ * benennen die ini um, z. B. teamspeak3server.ini).
+ */
+function configFilesIn(dir) {
+  const out = new Set(CONFIG_FILES.filter((f) => fs.existsSync(path.join(dir, f))));
+  try {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) if (e.isFile() && /\.ini$/i.test(e.name)) out.add(e.name);
+  } catch { /* Ordner nicht lesbar – Fehler kommt später mit Hinweis */ }
+  return [...out];
+}
+
+/** Ist ein Ordner vollständig lesbar (Ordner selbst und eine Ebene darunter)? */
+function dirReadable(p) {
+  try {
+    fs.accessSync(p, fs.constants.R_OK | fs.constants.X_OK);
+    for (const e of fs.readdirSync(p, { withFileTypes: true })) if (e.isDirectory()) fs.accessSync(path.join(p, e.name), fs.constants.R_OK | fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 let running = null; // { id, startedAt, trigger }
 let restoring = null; // { id, startedAt, steps }
 
@@ -235,7 +258,10 @@ export async function createBackup({ includeLogs = false, includeSnapshot = fals
   const notes = [];
   const contents = [];
   const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ts3bak-'));
+  const filesDir = path.join(dir, 'files');
   try {
+    // Vorab prüfen statt mitten im ZIP abzubrechen (typisch bei Panels: files/ gehört dem Panel-Benutzer, Rechte 700)
+    if (fs.existsSync(filesDir) && !dirReadable(filesDir)) throw new HttpError(500, 'backup.filesNotReadable', { dir: filesDir });
     const dbCopy = path.join(tmp, 'ts3server.sqlitedb');
     const dbMethod = await copySqlite(dbCopy, notes, dbMethods);
     const dbIntegrity = dbMethod === 'none' ? null : await checkIntegrity(dbCopy, notes);
@@ -292,21 +318,21 @@ export async function createBackup({ includeLogs = false, includeSnapshot = fals
           }
         }
       }
-      for (const f of CONFIG_FILES) {
-        const p = path.join(dir, f);
-        if (fs.existsSync(p)) {
-          archive.file(p, { name: f });
-          contents.push(f);
-        }
+      for (const f of configFilesIn(dir)) {
+        archive.file(path.join(dir, f), { name: f });
+        contents.push(f);
       }
-      const filesDir = path.join(dir, 'files');
       if (fs.existsSync(filesDir)) {
         archive.directory(filesDir, 'files');
         contents.push('files/');
       }
       if (includeLogs && config.ts3.logDir && fs.existsSync(config.ts3.logDir)) {
-        archive.directory(config.ts3.logDir, 'logs');
-        contents.push('logs/');
+        if (dirReadable(config.ts3.logDir)) {
+          archive.directory(config.ts3.logDir, 'logs');
+          contents.push('logs/');
+        } else {
+          notes.push(ts('backup.note.logsNotReadable'));
+        }
       }
       if (snapshotJson) {
         archive.append(snapshotJson, { name: 'snapshot.json' });
@@ -463,12 +489,9 @@ export async function restoreBackup(id, { username = 'system' } = {}) {
       log(ts('backup.log.restoreFiles'));
       await fsp.cp(path.join(tmp, 'files'), path.join(dir, 'files'), { recursive: true, force: true });
     }
-    for (const f of CONFIG_FILES) {
-      const src = path.join(tmp, f);
-      if (fs.existsSync(src)) {
-        await fsp.copyFile(src, path.join(dir, f));
-        log(ts('backup.log.restoredFile', { file: f }));
-      }
+    for (const f of configFilesIn(tmp)) {
+      await fsp.copyFile(path.join(tmp, f), path.join(dir, f));
+      log(ts('backup.log.restoredFile', { file: f }));
     }
 
     if (wasRunning) {

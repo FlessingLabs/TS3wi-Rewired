@@ -271,7 +271,7 @@ make **full backups** if it can *read* the TeamSpeak directory. Mount the direct
 docker run -d --name ts3-webinterface --network host \
   -v ts3wi-data:/data -v ts3wi-backups:/backups \
   -v /path/to/panel/instance/teamspeak3-server:/ts3:ro \
-  --group-add <gid-of-the-panel-user> \
+  --user <uid>:<gid> \
   -e TS3_DIR=/ts3 -e TS3_CONTROL_MODE=none -e TS3WI_LOCK_CONTROL_MODE=none \
   -e TS3_QUERY_HOST=127.0.0.1 -e HOST=127.0.0.1 -e PORT=8089 \
   ghcr.io/dinh1405/ts3-webinterface:latest
@@ -282,8 +282,10 @@ docker run -d --name ts3-webinterface --network host \
 - The `:ro` mount is detected: backups (consistent SQLite copy, also while TeamSpeak writes, WAL-safe), log viewer and file
   browser work; **restore and TeamSpeak updates are disabled** with a hint – restore a backup through the panel instead
   (stop the instance, unpack the ZIP into the TeamSpeak directory, start it).
-- Use `--group-add` if the files are group-readable, otherwise `--user <uid>:<gid>` of the panel user (then make `/data` and
-  `/backups` writable for that user).
+- Panels usually keep `files/` and `logs/` private to their own user (mode 700), so run the container as that user
+  (`--user <uid>:<gid>`, e.g. `id amp`) and make the volumes writable for it once:
+  `docker run --rm -v ts3wi-data:/d -v ts3wi-backups:/b alpine chown -R <uid>:<gid> /d /b`. If the files are group-readable,
+  `--group-add <gid>` is enough. All `*.ini` files in the directory are backed up (AMP names it `teamspeak3server.ini`).
 - **No access to the directory at all?** Choose *Snapshot only* in the backup schedule: it saves channels, groups and permissions
   of **every** virtual server via ServerQuery (no client database, bans, files or license).
 

@@ -95,6 +95,8 @@ export default {
   'backup.stopFailed': 'Server konnte nicht gestoppt werden: {output}',
   'backup.startFailed': 'Server konnte nicht gestartet werden: {output}',
   'backup.snapshotNotFound': 'Snapshot nicht gefunden',
+  'backup.filesNotReadable': 'Der Ordner {dir} ist nicht lesbar – das Webinterface braucht Leserechte (bei Panels wie AMP: Container mit --user <uid>:<gid> des Panel-Benutzers starten)',
+  'backup.note.logsNotReadable': 'Logs übersprungen: Ordner nicht lesbar',
   'backup.dirReadOnly': 'Das TeamSpeak-Verzeichnis ist nur lesend eingebunden – Wiederherstellen bitte über das Panel (z. B. AMP) bzw. von Hand',
   'update.dirReadOnly': 'Das TeamSpeak-Verzeichnis ist nur lesend eingebunden – Updates bitte über das Panel (z. B. AMP)',
   'autoupdate.summary.readOnly': 'TeamSpeak-Verzeichnis nur lesend (Updates über das Panel)',
