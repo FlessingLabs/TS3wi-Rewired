@@ -1814,7 +1814,7 @@ const en: Record<keyof typeof de, string> = {
   'backups.kindFull': 'Full (ZIP of the TeamSpeak directory)',
   'backups.kindSnapshot': 'Snapshot only (channels, groups, permissions)',
   'backups.kindFullHint': 'Needs access to the TeamSpeak directory (Settings → TeamSpeak directory).',
-  'backups.kindSnapshotHint': 'Uses ServerQuery and works without access to the TeamSpeak directory. Does not include database, files or license.',
+  'backups.kindSnapshotHint': 'Saves all virtual servers via ServerQuery, even without access to the TeamSpeak directory. Without known clients, bans, files and license.',
   'offsite.title': 'External backup targets',
   'offsite.sub': 'Copies on Google Drive or an FTP server',
   'offsite.saved': 'Backup targets saved',
@@ -1859,6 +1859,11 @@ const en: Record<keyof typeof de, string> = {
   'offsite.uploaded': 'Uploaded to {target}',
   'offsite.target.gdrive': 'Google Drive',
   'offsite.target.ftp': 'FTP',
+  'ts3dir.notConfigured': 'No TeamSpeak directory configured: full backups are not possible, snapshots are. If TeamSpeak runs in another container (AMP, Pterodactyl …), mount its directory read-only and set TS3_DIR – see README.',
+  'ts3dir.notReadable': 'The TeamSpeak directory is not readable. Check the mount and the permissions (user or group of the panel).',
+  'ts3dir.readOnly': 'TeamSpeak directory mounted read-only: backups work, restores and updates go through your panel.',
+  'ts3dir.restoreDisabled': 'Directory is read-only – restore through your panel',
+  'ts3dir.readOnlyUpdate': 'The TeamSpeak directory is mounted read-only – TeamSpeak updates are skipped (update through your panel).',
 };
 
 export default en;

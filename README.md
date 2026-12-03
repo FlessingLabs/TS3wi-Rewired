@@ -199,6 +199,7 @@ Env-only (need a restart): `HOST`, `PORT`, `JWT_SECRET`, `SESSION_HOURS`, `LOGIN
 | `DATA_DIR` / `BACKUP_DIR` | `data` / `backups` | Data and backup directories |
 | `UI_LANGUAGE` | `en` | Initial system language (`de`/`en`) until set in the wizard |
 | `TS3_DIR` | – | TS3 installation directory |
+| `TS3_DIR_READONLY` | `false` | Treat `TS3_DIR` as read-only (backups only, no restore/TS3 update); detected automatically for `:ro` mounts |
 | `TS3_CONTROL_MODE` | `script` | `script`, `systemd`, `docker`, `custom`, `none` |
 | `TS3_START_SCRIPT` / `TS3_START_ARGS` / `TS3_PID_FILE` | `<TS3_DIR>/ts3server_startscript.sh` / `inifile=ts3server.ini` / `<TS3_DIR>/ts3server.pid` | Mode `script` |
 | `TS3_SYSTEMD_UNIT` / `TS3_DOCKER_CONTAINER` / `TS3_USE_SUDO` | | Modes `systemd` / `docker` |
@@ -261,6 +262,31 @@ docker run -d --name ts3-webinterface -p 8088:8088 -v ts3wi-data:/data -v ts3wi-
 
 Add the container's address to `query_ip_allowlist.txt` on the TeamSpeak host and set `TRUST_PROXY=1` behind a reverse proxy.
 
+### TeamSpeak managed by a panel (AMP, Pterodactyl, another container)
+
+When a game panel owns the TeamSpeak server, the web interface should not start, stop, update or overwrite it – but it can still
+make **full backups** if it can *read* the TeamSpeak directory. Mount the directory read-only and give the container read access:
+
+```bash
+docker run -d --name ts3-webinterface --network host \
+  -v ts3wi-data:/data -v ts3wi-backups:/backups \
+  -v /path/to/panel/instance/teamspeak3-server:/ts3:ro \
+  --group-add <gid-of-the-panel-user> \
+  -e TS3_DIR=/ts3 -e TS3_CONTROL_MODE=none -e TS3WI_LOCK_CONTROL_MODE=none \
+  -e TS3_QUERY_HOST=127.0.0.1 -e HOST=127.0.0.1 -e PORT=8089 \
+  ghcr.io/dinh1405/ts3-webinterface:latest
+```
+
+- `--network host` + `TS3_QUERY_HOST=127.0.0.1`: ServerQuery stays on localhost (already in the default query allowlist, no flood
+  throttling, no password over the network). Use your reverse proxy in front of `127.0.0.1:8089`.
+- The `:ro` mount is detected: backups (consistent SQLite copy, also while TeamSpeak writes, WAL-safe), log viewer and file
+  browser work; **restore and TeamSpeak updates are disabled** with a hint – restore a backup through the panel instead
+  (stop the instance, unpack the ZIP into the TeamSpeak directory, start it).
+- Use `--group-add` if the files are group-readable, otherwise `--user <uid>:<gid>` of the panel user (then make `/data` and
+  `/backups` writable for that user).
+- **No access to the directory at all?** Choose *Snapshot only* in the backup schedule: it saves channels, groups and permissions
+  of **every** virtual server via ServerQuery (no client database, bans, files or license).
+
 ## Reverse proxy & HTTPS
 
 - **Installer with `--nginx ts.example.org`** (or the interactive question): writes an nginx site from
@@ -299,6 +325,10 @@ Add the container's address to `query_ip_allowlist.txt` on the TeamSpeak host an
 - Backups, restores, updates, installation and serveradmin reset share one **maintenance lock**; a banner shows what is running.
 - **Snapshots**: `serversnapshotcreate/-deploy` via ServerQuery – channels, groups and permissions of the virtual server without a stop.
 - **Schedule**: daily or weekly at a given time (time zone configurable), retention by count; only automatic backups are rotated.
+  Type *full* (ZIP, needs `TS3_DIR`) or *snapshot only* (all virtual servers via ServerQuery, retention per server).
+- **External targets**: Google Drive (OAuth device flow, scope `drive.file` – create an OAuth client of type *TVs and Limited Input
+  devices*, enable the Drive API, publish the consent screen) and FTP/FTPS. New backups/snapshots are uploaded automatically,
+  existing ones on demand; retention per target. Credentials stay in `data/settings.json` and are never sent back to the browser.
 
 ## Security
 

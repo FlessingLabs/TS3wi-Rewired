@@ -1,6 +1,6 @@
 import * as cron from 'node-cron';
 import { getSettings, updateSettings } from './settings.js';
-import { createBackup, applyRetention, createSnapshot, applySnapshotRetention, backupPath, snapshotPath } from './backup.js';
+import { createBackup, applyRetention, createSnapshotsAllServers, applySnapshotRetention, backupPath, snapshotPath } from './backup.js';
 import { autoUpload } from './offsite.js';
 import { runAutoUpdate } from './autoupdate.js';
 import { audit } from './audit.js';
@@ -74,19 +74,25 @@ export async function runScheduledBackup(trigger = 'schedule') {
     let meta;
     let deleted;
     let offsite;
+    let failedServers = [];
     if (snapshotOnly) {
-      meta = await createSnapshot({ username: 'system', trigger: 'schedule' });
+      const r = await createSnapshotsAllServers({ username: 'system' });
+      failedServers = r.failed;
+      if (r.snapshots.length === 0) throw new Error(r.failed.map((f) => `${f.name}: ${f.error}`).join('; ') || ts('backup.noServers'));
       deleted = await applySnapshotRetention(s.backupSchedule.keep);
-      offsite = await autoUpload('snapshot', snapshotPath(meta.id), `${meta.id}.json`);
+      offsite = [];
+      for (const snap of r.snapshots) offsite.push(...await autoUpload('snapshot', snapshotPath(snap.id), `${snap.id}.json`));
+      meta = { id: r.snapshots.map((x) => x.id).join(', '), size: r.snapshots.reduce((a, x) => a + x.size, 0) };
     } else {
       meta = await createBackup({ includeLogs: s.backupSchedule.includeLogs, includeSnapshot: Boolean(s.backupSchedule.includeSnapshot), trigger, username: 'system' });
       deleted = await applyRetention(s.backupSchedule.keep);
       offsite = await autoUpload('backup', backupPath(meta.id), `${meta.id}.zip`);
     }
     const offsiteSummary = offsite.map((r) => ({ target: r.target, ok: r.ok, error: r.error }));
-    result = { at: new Date().toISOString(), ok: true, kind: snapshotOnly ? 'snapshot' : 'full', backupId: meta.id, size: meta.size, deleted, offsite: offsiteSummary, error: null };
+    result = { at: new Date().toISOString(), ok: true, kind: snapshotOnly ? 'snapshot' : 'full', backupId: meta.id, size: meta.size, deleted, offsite: offsiteSummary, failedServers, error: null };
     audit(null, 'backup.scheduled', { backupId: meta.id, size: meta.size, deleted, offsite: offsiteSummary }, true);
     notify('backupDone', { id: meta.id, size: (meta.size / 1048576).toFixed(1), deletedList: deleted.join(', ') });
+    for (const f of failedServers) notify('backupFailed', { error: ts('backup.snapshotServerFailed', { name: f.name, sid: f.sid, error: f.error }) });
     for (const r of offsite.filter((x) => !x.ok)) notify('backupFailed', { error: ts('offsite.uploadFailed', { target: ts(`offsite.target.${r.target}`), error: r.error }) });
   } catch (e) {
     result = { at: new Date().toISOString(), ok: false, backupId: null, size: 0, deleted: [], error: e.message };

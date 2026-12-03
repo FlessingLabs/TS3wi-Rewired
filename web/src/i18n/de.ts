@@ -1815,7 +1815,7 @@ const de = {
   'backups.kindFull': 'Komplett (ZIP des TeamSpeak-Ordners)',
   'backups.kindSnapshot': 'Nur Snapshot (Kanäle, Gruppen, Rechte)',
   'backups.kindFullHint': 'Braucht Zugriff auf den TeamSpeak-Ordner (Einstellungen → TeamSpeak-Verzeichnis).',
-  'backups.kindSnapshotHint': 'Läuft über ServerQuery, auch ohne Zugriff auf den TeamSpeak-Ordner. Ohne Datenbank, Dateien und Lizenz.',
+  'backups.kindSnapshotHint': 'Sichert alle virtuellen Server über ServerQuery, auch ohne Zugriff auf den TeamSpeak-Ordner. Ohne bekannte Clients, Bans, Dateien und Lizenz.',
   'offsite.title': 'Externe Backup-Ziele',
   'offsite.sub': 'Kopien auf Google Drive oder einen FTP-Server',
   'offsite.saved': 'Backup-Ziele gespeichert',
@@ -1860,6 +1860,11 @@ const de = {
   'offsite.uploaded': 'Auf {target} hochgeladen',
   'offsite.target.gdrive': 'Google Drive',
   'offsite.target.ftp': 'FTP',
+  'ts3dir.notConfigured': 'Kein TeamSpeak-Verzeichnis eingestellt: Komplette Backups sind nicht möglich, Snapshots schon. Läuft TeamSpeak in einem anderen Container (AMP, Pterodactyl …), den Ordner nur lesend einbinden und TS3_DIR setzen – siehe README.',
+  'ts3dir.notReadable': 'Das TeamSpeak-Verzeichnis ist nicht lesbar. Prüfe die Einbindung und die Rechte (Benutzer bzw. Gruppe des Panels).',
+  'ts3dir.readOnly': 'TeamSpeak-Verzeichnis nur lesend eingebunden: Backups funktionieren, Wiederherstellen und Updates laufen über dein Panel.',
+  'ts3dir.restoreDisabled': 'Verzeichnis nur lesend – Wiederherstellen über das Panel',
+  'ts3dir.readOnlyUpdate': 'Das TeamSpeak-Verzeichnis ist nur lesend eingebunden – TeamSpeak-Updates werden übersprungen (Update über das Panel).',
 } as const;
 
 export default de;

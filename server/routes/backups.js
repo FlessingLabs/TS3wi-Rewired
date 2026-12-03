@@ -15,6 +15,7 @@ import { updateSettings } from '../lib/settings.js';
 import { audit } from '../lib/audit.js';
 import { autoUpload, uploadToTargets, testTarget, listRemote, maskedOffsite, saveOffsite, gdriveStartAuth, gdrivePollAuth, gdriveDisconnect, TARGETS } from '../lib/offsite.js';
 import { config } from '../config.js';
+import { ts3DirAccess } from '../lib/ts3dir.js';
 
 const router = Router();
 
@@ -27,7 +28,7 @@ function backgroundUpload(req, kind, file, name) {
 }
 
 router.get('/', requireCap('backups.view'), asyncHandler(async (req, res) => {
-  res.json({ backups: await listBackups(), ...backupState(), dir: config.backupDir });
+  res.json({ backups: await listBackups(), ...backupState(), dir: config.backupDir, ts3Dir: ts3DirAccess() });
 }));
 
 router.post('/', requireCap('backups.manage'), asyncHandler(async (req, res) => {

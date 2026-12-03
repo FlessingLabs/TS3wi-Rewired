@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Archive, CalendarClock, Camera, CloudUpload, Download, History, Info, Play, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { api, errorMessage } from '../api/client';
-import type { Backup, BackupSchedule, OffsiteSettings, OffsiteTarget, Snapshot } from '../api/types';
+import type { Backup, BackupSchedule, OffsiteSettings, OffsiteTarget, Snapshot, Ts3DirAccess } from '../api/types';
 import { OffsiteCard } from '../components/OffsiteCard';
 import { useAuth } from '../lib/auth';
 import { formatBytes, formatDate, formatDurationMs, formatRelative, formatTime, weekdayNames } from '../lib/format';
@@ -52,7 +52,7 @@ export default function BackupsPage() {
 
   const backups = useQuery({
     queryKey: ['backups'],
-    queryFn: () => api.get<{ backups: Backup[]; running: { id: string; startedAt: string } | null; restoring: { id: string; startedAt: string } | null; dir: string }>('/api/backups'),
+    queryFn: () => api.get<{ backups: Backup[]; running: { id: string; startedAt: string } | null; restoring: { id: string; startedAt: string } | null; dir: string; ts3Dir?: Ts3DirAccess }>('/api/backups'),
     refetchInterval: (q) => (q.state.data?.running || q.state.data?.restoring ? 2000 : 30000),
   });
   const invalidate = () => qc.invalidateQueries({ queryKey: ['backups'] });
@@ -94,6 +94,9 @@ export default function BackupsPage() {
 
       {d?.running && <Alert tone="accent" icon={RefreshCw} spinning className="mb-4">{t('backups.running', { id: d.running.id, since: formatRelative(d.running.startedAt) })}</Alert>}
       {d?.restoring && <Alert tone="warning" icon={RefreshCw} spinning className="mb-4">{t('backups.restoring', { id: d.restoring.id })}</Alert>}
+      {d?.ts3Dir && !d.ts3Dir.configured && <Alert tone="info" icon={Info} className="mb-4">{t('ts3dir.notConfigured')}</Alert>}
+      {d?.ts3Dir?.configured && !d.ts3Dir.readable && <Alert tone="warning" icon={Info} className="mb-4">{t('ts3dir.notReadable')}</Alert>}
+      {d?.ts3Dir?.configured && d.ts3Dir.readable && !d.ts3Dir.writable && <Alert tone="info" icon={Info} className="mb-4">{t('ts3dir.readOnly')}</Alert>}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
@@ -123,7 +126,7 @@ export default function BackupsPage() {
                             <Button size="sm" variant="ghost" icon={Info} title={t('backups.details')} onClick={() => setDetail(b)} />
                             {canDownload && <a className="btn btn-secondary btn-sm" href={`/api/backups/${encodeURIComponent(b.id)}/download`} title={t('files.downloadTitle')}><Download className="h-3.5 w-3.5" /></a>}
                             {canWrite && offUp.active && <Button size="sm" variant="ghost" icon={CloudUpload} title={t('offsite.uploadNow')} loading={offUp.m.isPending && offUp.m.variables === b.id} onClick={() => offUp.m.mutate(b.id)} />}
-                            {isAdmin && <Button size="sm" variant="warning" icon={History} onClick={() => setRestoreId(b.id)} disabled={Boolean(d.restoring || d.running)}>Restore</Button>}
+                            {isAdmin && <Button size="sm" variant="warning" icon={History} onClick={() => setRestoreId(b.id)} disabled={Boolean(d.restoring || d.running || d.ts3Dir?.writable === false)} title={d.ts3Dir?.writable === false ? t('ts3dir.restoreDisabled') : undefined}>Restore</Button>}
                             {canWrite && <Button size="sm" variant="ghost" icon={Trash2} title={t('common.delete')} onClick={() => setDeleteId(b.id)} />}
                           </div>
                         </td>

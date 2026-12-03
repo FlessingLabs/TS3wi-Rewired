@@ -16,6 +16,7 @@ import * as maintenance from './maintenance.js';
 import { notify } from './notify.js';
 import { audit } from './audit.js';
 import { ts } from './locale.js';
+import { ts3DirWritable } from './ts3dir.js';
 
 const VERSIONS_URL = process.env.TS3_VERSIONS_URL || 'https://www.teamspeak.com/versions/server.json'; // Override nur für Tests
 export const RELEASE_URL = (v) => `https://files.teamspeak-services.com/releases/server/${v}/teamspeak3-server_linux_amd64-${v}.tar.bz2`;
@@ -181,6 +182,7 @@ async function waitForVersion(expected, timeoutMs = 90000) {
 export async function runUpdate({ version, username = 'system', parent = null }) {
   if (state.running) throw new HttpError(409, 'update.running');
   const dir = ts3Dir();
+  if (!ts3DirWritable()) throw new HttpError(409, 'update.dirReadOnly');
   if (!isConfigured()) throw new HttpError(400, 'update.noControl');
   const target = String(version || state.latest || '').trim();
   if (!/^\d+(\.\d+)+$/.test(target)) throw new HttpError(400, 'update.badVersion');
@@ -290,6 +292,7 @@ export async function runUpdate({ version, username = 'system', parent = null })
 export async function rollback({ username = 'system' }) {
   if (state.running) throw new HttpError(409, 'update.running');
   const dir = ts3Dir();
+  if (!ts3DirWritable()) throw new HttpError(409, 'update.dirReadOnly');
   const prevVersion = await previousVersion();
   if (!prevVersion) throw new HttpError(404, 'update.noPrevious');
   const lease = maintenance.acquire('ts3-rollback', { by: username, detail: prevVersion });

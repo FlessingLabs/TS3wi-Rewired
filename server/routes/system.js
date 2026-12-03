@@ -15,6 +15,7 @@ import { config } from '../config.js';
 import { selfUpdateInfo } from '../lib/selfupdate.js';
 import { applyAutoUpdateSchedule, scheduleToCron, taskNextRun } from '../lib/scheduler.js';
 import { runAutoUpdate, autoUpdateRunning } from '../lib/autoupdate.js';
+import { ts3DirWritable } from '../lib/ts3dir.js';
 
 
 const router = Router();
@@ -167,6 +168,7 @@ function autoUpdateInfo() {
     lastRun: s.lastAutoUpdate,
     running: autoUpdateRunning(),
     ts3Configured: Boolean(config.ts3.dir),
+    ts3DirWritable: ts3DirWritable(),
     selfUpdate: { canUpdate: self.canUpdate, reasons: self.reasons, restartMode: self.restartMode },
   };
 }

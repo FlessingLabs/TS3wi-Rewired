@@ -8,10 +8,11 @@ import { safeExtract } from './safeunzip.js';
 import { config } from '../config.js';
 import { HttpError } from './errors.js';
 import { controlServer, getProcessStatus } from './process.js';
-import { ts3 } from './ts3.js';
+import { ts3, withServerQuery, describeError } from './ts3.js';
 import * as watchdog from './watchdog.js';
 import * as maintenance from './maintenance.js';
 import { ts, systemLocale } from './locale.js';
+import { ts3DirWritable } from './ts3dir.js';
 
 const CONFIG_FILES = [
   'ts3server.ini',
@@ -416,6 +417,7 @@ export async function restoreBackup(id, { username = 'system' } = {}) {
   if (running) throw new HttpError(409, 'backup.runningWait');
   const zipPath = backupPath(id);
   const dir = ts3Dir();
+  if (!ts3DirWritable()) throw new HttpError(409, 'backup.dirReadOnly');
   const lease = maintenance.acquire('restore', { by: username, detail: id });
   const steps = [];
   const log = (msg) => steps.push({ ts: new Date().toISOString(), msg });
@@ -528,7 +530,7 @@ export async function createSnapshot({ username = 'system', trigger = 'manual' }
 }
 
 function snapshotMeta(d, size) {
-  return { id: d.id, createdAt: d.createdAt, createdBy: d.createdBy, serverName: d.serverName, version: d.version, size, restoredFrom: d.restoredFrom || null };
+  return { id: d.id, createdAt: d.createdAt, createdBy: d.createdBy, serverName: d.serverName, sid: d.sid || null, version: d.version, size, restoredFrom: d.restoredFrom || null };
 }
 
 export async function listSnapshots() {
@@ -557,12 +559,45 @@ export async function deleteSnapshot(id) {
   await fsp.rm(snapshotPath(id), { force: true });
 }
 
-/** Löscht die ältesten automatischen Snapshots, sodass höchstens `keep` übrig bleiben (fl4). */
+/** Gruppe eines Snapshots/Backups für die Aufbewahrung: Name ohne Zeitstempel (z. B. „snapshot__vs2_auto“). */
+export const retentionGroup = (name) => name.replace(/\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}/, '');
+
+/** Löscht je virtuellem Server die ältesten automatischen Snapshots, sodass höchstens `keep` übrig bleiben (fl4). */
 export async function applySnapshotRetention(keep) {
   if (!keep || keep < 1) return [];
-  const toDelete = (await listSnapshots()).filter((s) => s.id.endsWith('_auto')).slice(keep);
+  const groups = new Map();
+  for (const s of (await listSnapshots()).filter((x) => x.id.endsWith('_auto'))) {
+    const g = retentionGroup(s.id);
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(s); // listSnapshots ist neueste zuerst
+  }
+  const toDelete = [...groups.values()].flatMap((list) => list.slice(keep));
   for (const s of toDelete) await deleteSnapshot(s.id);
   return toDelete.map((s) => s.id);
+}
+
+/**
+ * Snapshots ALLER virtuellen Server über je eine eigene Query-Verbindung (fl4) – für den Zeitplan
+ * „nur Snapshot“, wenn kein Zugriff auf den TS3-Ordner besteht. Fehler je Server werden gesammelt.
+ */
+export async function createSnapshotsAllServers({ username = 'system' } = {}) {
+  const servers = await ts3.get().serverList();
+  const when = stamp();
+  const snapshots = [];
+  const failed = [];
+  for (const s of servers) {
+    const sid = String(s.id);
+    try {
+      const data = await withServerQuery(sid, (conn) => fetchSnapshotData(conn, { username, id: `snapshot_${when}_vs${sid}_auto` }));
+      data.sid = sid;
+      const json = JSON.stringify(data, null, 2);
+      await fsp.writeFile(path.join(snapshotDir(), `${data.id}.json`), json);
+      snapshots.push(snapshotMeta(data, json.length));
+    } catch (e) {
+      failed.push({ sid, name: s.name, status: s.status, error: describeError(e) });
+    }
+  }
+  return { snapshots, failed };
 }
 
 export async function deploySnapshot({ id, data }) {

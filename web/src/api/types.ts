@@ -326,10 +326,13 @@ export interface Snapshot {
   createdAt: string;
   createdBy: string;
   serverName: string;
+  sid?: string | null;
   version: number | null;
   size: number;
   restoredFrom?: string | null;
 }
+
+export interface Ts3DirAccess { configured: boolean; exists: boolean; readable: boolean; writable: boolean; forcedReadOnly: boolean }
 
 export interface AuditEntry {
   id: string;
@@ -573,7 +576,7 @@ export interface AutoUpdateResult { at: string; finishedAt?: string; trigger: 's
 export interface AutoUpdateInfo {
   settings: AutoUpdateSettings; timezone: string; cron: string | null; nextRun: string | null; lastRun: AutoUpdateResult | null;
   running: { startedAt: string; trigger: string; by: string; step: 'ts3' | 'webinterface' } | null;
-  ts3Configured: boolean; selfUpdate: { canUpdate: boolean; reasons: string[]; restartMode: 'systemd' | 'manual' };
+  ts3Configured: boolean; ts3DirWritable?: boolean; selfUpdate: { canUpdate: boolean; reasons: string[]; restartMode: 'systemd' | 'manual' };
 }
 export interface MaintenanceStatus { active: { kind: string; by: string; startedAt: string; detail: string } | null }
 

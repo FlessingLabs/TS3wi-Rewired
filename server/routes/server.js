@@ -7,6 +7,7 @@ import { audit } from '../lib/audit.js';
 import { config, applyConfig } from '../config.js';
 import { tr, ts } from '../lib/locale.js';
 import * as watchdog from '../lib/watchdog.js';
+import { ts3DirAccess } from '../lib/ts3dir.js';
 
 const router = Router();
 
@@ -53,6 +54,7 @@ router.get('/status', requireAuth, asyncHandler(async (req, res) => {
     current,
     busy: isControlBusy(),
     ts3Dir: config.ts3.dir || null,
+    ts3DirAccess: ts3DirAccess(),
     watchdog: (() => { const w = watchdog.watchdogState(); return { enabled: w.settings.enabled, suspended: w.settings.suspended, gaveUp: w.gaveUp, active: w.active }; })(),
   });
 }));

@@ -129,6 +129,7 @@ export function AutoUpdateTab() {
           {s.ts3 && <Toggle checked={s.onlyWhenEmpty} disabled={disabled} onChange={(v) => set({ onlyWhenEmpty: v })} label={t('system.auto.onlyWhenEmpty')} description={t('system.auto.onlyWhenEmptyHint')} />}
           <Toggle checked={s.webinterface} disabled={disabled} onChange={(v) => set({ webinterface: v })} label={t('system.auto.webinterface')} description={t('system.auto.webinterfaceHint')} />
           {s.ts3 && !info.ts3Configured && <Alert tone="warning" compact>{t('system.auto.ts3NotConfigured')}</Alert>}
+          {s.ts3 && info.ts3Configured && info.ts3DirWritable === false && <Alert tone="info" compact>{t('ts3dir.readOnlyUpdate')}</Alert>}
           {s.webinterface && !info.selfUpdate.canUpdate && (
             <Alert tone="warning" compact title={t('system.auto.selfNotPossible')}>
               <ul className="list-disc pl-5">{info.selfUpdate.reasons.map((r) => <li key={r}>{td(`system.self.reason.${r}`, undefined, r)}</li>)}</ul>

@@ -16,6 +16,7 @@ import { checkForUpdate, runUpdate } from './update.js';
 import { checkSelfUpdate, runSelfUpdate, selfUpdateInfo } from './selfupdate.js';
 import { notify } from './notify.js';
 import { audit } from './audit.js';
+import { ts3DirWritable } from './ts3dir.js';
 
 const USERNAME = 'auto-update';
 let running = null; // { startedAt, trigger, by, step }
@@ -39,6 +40,7 @@ export async function realClientsOnline() {
 
 async function updateTs3(settings, lease) {
   if (!config.ts3.dir) return { skipped: 'noDir' };
+  if (!ts3DirWritable()) return { skipped: 'readOnly' };
   if (!isConfigured()) return { skipped: 'notPossible', reason: 'noControl' };
   const sum = await checkForUpdate(true);
   if (sum.checkError) return { skipped: 'checkFailed', error: sum.checkError };
@@ -73,7 +75,7 @@ async function updateSelf(lease) {
 }
 
 /** Was ist erwähnenswert? (alles außer „nichts zu tun“) */
-const notable = (c) => c && c.skipped && !['disabled', 'upToDate', 'noDir'].includes(c.skipped);
+const notable = (c) => c && c.skipped && !['disabled', 'upToDate', 'noDir', 'readOnly'].includes(c.skipped);
 
 /**
  * Führt einen Auto-Update-Lauf aus. Gibt das Ergebnis zurück, das auch unter settings.lastAutoUpdate liegt.

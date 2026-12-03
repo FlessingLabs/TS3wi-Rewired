@@ -252,9 +252,15 @@ async function applyRemoteRetention(target) {
   if (keep < 1) return [];
   const files = await implFor(target).list();
   const deleted = [];
-  for (const { re } of KINDS) {
-    const old = files.filter((f) => re.test(f.name)).sort((a, b) => b.name.localeCompare(a.name)).slice(keep);
-    for (const f of old) {
+  // Gruppen = Name ohne Zeitstempel: automatische/manuelle Backups, Snapshots je virtuellem Server
+  const groups = new Map();
+  for (const f of files.filter((x) => KINDS.some(({ re }) => re.test(x.name)))) {
+    const g = f.name.replace(/\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}/, '');
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(f);
+  }
+  for (const list of groups.values()) {
+    for (const f of list.sort((a, b) => b.name.localeCompare(a.name)).slice(keep)) {
       await implFor(target).remove(f);
       deleted.push(f.name);
     }

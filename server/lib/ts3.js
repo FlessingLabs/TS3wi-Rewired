@@ -342,6 +342,30 @@ export class TS3Manager extends EventEmitter {
 }
 
 /**
+ * Eigene, kurzlebige Query-Verbindung auf einen bestimmten virtuellen Server (fl4) – die Hauptverbindung
+ * (Ereignisse, ausgewählter Server) bleibt unberührt. Für Snapshots aller Server im Zeitplan.
+ */
+export async function withServerQuery(sid, fn) {
+  const o = ts3.opts;
+  const conn = await TeamSpeak.connect({
+    host: o.host,
+    queryport: o.port,
+    protocol: o.protocol === 'ssh' ? QueryProtocol.SSH : QueryProtocol.RAW,
+    username: o.username,
+    password: o.password,
+    keepAlive: false,
+    readyTimeout: 15000,
+    ignoreQueries: true,
+  });
+  try {
+    await conn.useBySid(String(sid));
+    return await fn(conn);
+  } finally {
+    try { await conn.quit(); } catch { try { conn.forceQuit(); } catch { /* ignore */ } }
+  }
+}
+
+/**
  * Einmaliger Verbindungstest ohne Nebenwirkungen: anmelden, virtuelle Server und Version lesen, trennen.
  * Liefert strukturierte Fehlercodes: banned | badCredentials | refused | timeout | error.
  */
