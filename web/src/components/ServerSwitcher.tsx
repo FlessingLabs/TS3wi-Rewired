@@ -26,17 +26,13 @@ export function ServerSwitcher({ status, canSwitch }: { status?: ServerStatus; c
     if (sid === currentId || busy) return;
     setBusy(sid);
     try {
+      // Der Server antwortet erst, wenn die Verbindung auf dem Zielserver steht (sonst Fehler 504)
       await api.post(`/api/server/virtualservers/${sid}/use`);
-      // Warten, bis die Verbindung mit dem neuen Server steht (max. ~15 s)
-      for (let i = 0; i < 30; i++) {
-        const s = await api.get<ServerStatus>('/api/server/status').catch(() => null);
-        if (s?.query.connected && String(s.current?.virtualserverId ?? '') === sid) break;
-        await new Promise((r) => setTimeout(r, 500));
-      }
       await qc.invalidateQueries();
       toast.success(t('switcher.switched', { name }));
     } catch (e) {
       toast.error(errorMessage(e));
+      await qc.invalidateQueries();
     } finally {
       setBusy(null);
     }

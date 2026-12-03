@@ -116,6 +116,19 @@ export class TS3Manager extends EventEmitter {
     this.nextReconnectAt = new Date(Date.now() + delayMs).toISOString();
   }
 
+  /**
+   * Wartet, bis die Verbindung zum virtuellen Server `sid` steht (nach einem Wechsel).
+   * Liefert true bei Erfolg, false nach `timeoutMs`.
+   */
+  async waitForServer(sid, timeoutMs = 15000) {
+    const until = Date.now() + timeoutMs;
+    while (Date.now() < until) {
+      if (this.connected && this.ts && String(this.sid) === String(sid)) return true;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    return false;
+  }
+
   /** Vor einem Stop/Neustart aufrufen, damit der Verbindungsabbruch nicht als Fehler gilt. */
   expectDisconnect() {
     this.expectingDisconnect = true;
@@ -165,7 +178,9 @@ export class TS3Manager extends EventEmitter {
         this.lastError = err?.message || String(err);
         this.emit('log', `ServerQuery-Fehler: ${this.lastError}`);
       });
-      ts.on('close', (err) => this.handleClose(err));
+      // Nur die aktuelle Verbindung darf den Zustand zurücksetzen: Beim Serverwechsel schließt die alte
+      // Verbindung oft erst, wenn die neue schon steht – sonst würde sie die neue abräumen (fl3).
+      ts.on('close', (err) => this.handleClose(err, ts));
       ts.on('flooding', () => this.emit('log', 'ServerQuery reports flooding – commands are throttled'));
       await this.registerEvents(ts);
       this.ts = ts;
@@ -266,7 +281,8 @@ export class TS3Manager extends EventEmitter {
     ts.on('channelmoved', chEvent('channel.move', 'moved'));
   }
 
-  handleClose(err) {
+  handleClose(err, source) {
+    if (source && source !== this.ts) return; // Abschluss einer bereits ersetzten Verbindung
     if (!this.connected && !this.ts) return;
     this.connected = false;
     this.ts = null;
@@ -308,7 +324,7 @@ export class TS3Manager extends EventEmitter {
     } catch (err) {
       this.emit('log', `health check failed: ${describeError(err)}`);
       const ts = this.ts;
-      this.handleClose(err);
+      this.handleClose(err, ts);
       try { ts.forceQuit(); } catch { /* ignore */ }
     }
   }

@@ -117,4 +117,44 @@ describe('end-to-end: setup wizard → login → administration', () => {
     expect(good.status).toBe(200);
     expect((await fresh.get('/api/server/status')).status).toBe(200);
   });
+  it('switches the virtual server only after the new connection stands (fl3)', async () => {
+    const { reconfigureHooks } = await import('../../server/config.js');
+    const { ts3 } = await import('../../server/lib/ts3.js');
+    // In der Anwendung registriert main.js diesen Hook
+    reconfigureHooks.add(async (cfg, changed) => { if (changed.some((k) => k.startsWith('ts3.query'))) await ts3.reconfigure(); });
+    const xr = (r) => r.set('X-Requested-With', 'XMLHttpRequest');
+    const sw = await xr(agent.post('/api/server/virtualservers/2/use'));
+    expect(sw.status).toBe(200);
+    expect(sw.body).toMatchObject({ ok: true, sid: '2', changed: true });
+    // Direkt nach der Antwort steht die Verbindung bereits auf Server 2
+    expect(ts3.connected).toBe(true);
+    expect(String(ts3.sid)).toBe('2');
+    const back = await xr(agent.post('/api/server/virtualservers/1/use'));
+    expect(back.status).toBe(200);
+    expect(String(ts3.sid)).toBe('1');
+  });
+
+  it('creates and deletes a virtual server (fl3)', async () => {
+    const xr = (r) => r.set('X-Requested-With', 'XMLHttpRequest');
+    expect((await xr(agent.post('/api/server/virtualservers')).send({ name: '' })).status).toBe(400);
+    expect((await xr(agent.post('/api/server/virtualservers')).send({ name: 'X', port: 70000 })).status).toBe(400);
+    const created = await xr(agent.post('/api/server/virtualservers')).send({ name: 'Testserver', port: 9995, maxclients: 10 });
+    expect(created.status).toBe(200);
+    expect(created.body).toMatchObject({ ok: true, name: 'Testserver', port: 9995 });
+    expect(created.body.token).toMatch(/TOKEN/);
+    const sid = created.body.sid;
+    const list = await agent.get('/api/server/virtualservers');
+    expect(list.body.servers.map((v) => v.name)).toContain('Testserver');
+    // Läuft noch → nicht löschbar; ausgewählter Server nie
+    expect((await xr(agent.delete(`/api/server/virtualservers/${sid}`))).status).toBe(409);
+    expect((await xr(agent.delete('/api/server/virtualservers/1'))).status).toBe(409);
+    expect((await xr(agent.post(`/api/server/virtualservers/${sid}/stop`))).status).toBe(200);
+    const del = await xr(agent.delete(`/api/server/virtualservers/${sid}`));
+    expect(del.status).toBe(200);
+    const after = await agent.get('/api/server/virtualservers');
+    expect(after.body.servers.map((v) => v.name)).not.toContain('Testserver');
+    // Der Schlüssel landet nicht im Audit-Protokoll
+    const audit = await agent.get('/api/audit?limit=20');
+    expect(JSON.stringify(audit.body)).not.toMatch(/PRIVKEY/);
+  });
 });

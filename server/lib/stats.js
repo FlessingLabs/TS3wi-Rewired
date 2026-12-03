@@ -94,6 +94,9 @@ async function sample() {
         // Server gerade nicht abfragbar
       }
     }
+    // Ohne Prozesssteuerung (Modus none, z. B. AMP steuert) ist der Prozessstatus unbekannt (null):
+    // dann gilt der Server als verfügbar, wenn ServerQuery ihn erreicht hat (fl3).
+    if (proc.running === null) row.running = row.c !== null || row.all !== null;
     await fsp.appendFile(fileFor(t), `${JSON.stringify(row)}\n`);
   } catch (e) {
     console.warn('[stats] sample failed:', e.message);
@@ -133,14 +136,18 @@ async function readRows(since) {
  */
 function project(r, scope) {
   if (scope === null) return r; // noch kein Server bekannt (z. B. nie verbunden): Rohwerte wie bisher
-  const base = { t: r.t, running: r.running, c: null, q: null, ch: null, up: null, dn: null, ping: null, loss: null, tx: null, rx: null };
+  // Altbestand ohne Prozesssteuerung: running=false, obwohl ServerQuery Werte geliefert hat → war erreichbar (fl3)
+  const reached = r.c !== null || Boolean(r.all);
+  const base = { t: r.t, running: r.running || reached, c: null, q: null, ch: null, up: null, dn: null, ping: null, loss: null, tx: null, rx: null };
   const sid = r.sid ?? legacySid ?? ts3.sid; // Zeilen ohne Server-Kennung: Altbestand
   if (scope === 'all') {
     if (r.all) return { ...base, c: r.all.c, up: r.all.up, dn: r.all.dn, tx: r.all.tx, rx: r.all.rx };
     return base; // Altbestand: nur ein Server gemessen, Gesamtwert unbekannt
   }
-  if (sid && String(sid) === String(scope)) return { ...base, ...r, vs: undefined, all: undefined };
-  if (r.vs && r.vs[scope] !== undefined) return { ...base, c: r.vs[scope] };
+  if (sid && String(sid) === String(scope)) return { ...base, ...r, running: base.running, vs: undefined, all: undefined };
+  // Anderer Server als der ausgewählte: verfügbar, wenn er in der Serverliste online war
+  if (r.vs && r.vs[scope] !== undefined) return { ...base, running: true, c: r.vs[scope] };
+  if (r.vs) return { ...base, running: false };
   return base;
 }
 

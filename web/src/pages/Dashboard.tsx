@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { clsx } from 'clsx';
 import {
-  Activity, ArrowDownToLine, ArrowRight, ArrowUpFromLine, Cpu, Gauge, Hash, MessageSquare, Play, RotateCw, Server, Square, Users, Wifi, Zap,
+  Activity, ArrowDownToLine, ArrowRight, ArrowUpFromLine, Copy, Cpu, Gauge, Hash, MessageSquare, Play, Plus, RotateCw, Server, Square, Trash2, Users, Wifi, Zap,
 } from 'lucide-react';
 import { api, errorMessage } from '../api/client';
 import type { Channel, Client, Overview, ServerStatus, Ts3Event } from '../api/types';
@@ -13,7 +13,7 @@ import { useEvents } from '../lib/events';
 import { describeEvent, describeProcessDetail } from '../lib/events-text';
 import { countryFlag, formatBitrate, formatBytes, formatDate, formatDuration, formatRelative, formatTime } from '../lib/format';
 import { useT } from '../i18n';
-import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, ErrorBox, KV, PageHeader, PageSkeleton, StatTile, type Tone, StatusText } from '../components/ui';
+import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, ErrorBox, KV, Modal, PageHeader, PageSkeleton, StatTile, type Tone, StatusText } from '../components/ui';
 import { useUrlAction } from '../lib/urlAction';
 
 type Action = 'start' | 'stop' | 'restart';
@@ -26,6 +26,11 @@ export default function DashboardPage() {
   const [confirm, setConfirm] = useState<Action | null>(null);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [broadcast, setBroadcast] = useState('');
+  // Virtuelle Server anlegen/löschen (fl3)
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newVs, setNewVs] = useState({ name: '', port: '', maxclients: '32' });
+  const [createdVs, setCreatedVs] = useState<{ name: string; port: string; token: string } | null>(null);
+  const [deleteVs, setDeleteVs] = useState<{ id: string; name: string } | null>(null);
   const actionLabel = (a: Action) => t(`dash.action.${a}`);
 
   const status = useQuery({ queryKey: ['status'], queryFn: () => api.get<ServerStatus>('/api/server/status'), refetchInterval: 10000 });
@@ -53,6 +58,25 @@ export default function DashboardPage() {
   const vsAction = useMutation({
     mutationFn: ({ sid, action }: { sid: string; action: 'start' | 'stop' }) => api.post(`/api/server/virtualservers/${sid}/${action}`),
     onSuccess: () => { toast.success(t('dash.vsUpdated')); qc.invalidateQueries({ queryKey: ['status'] }); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const createVs = useMutation({
+    mutationFn: () => api.post<{ sid: string; name: string; port: number | null; token: string }>('/api/server/virtualservers', {
+      name: newVs.name.trim(), port: newVs.port.trim() || undefined, maxclients: newVs.maxclients.trim() || undefined,
+    }),
+    onSuccess: (r) => {
+      setCreateOpen(false);
+      setNewVs({ name: '', port: '', maxclients: '32' });
+      setCreatedVs({ name: r.name, port: r.port != null ? String(r.port) : '–', token: r.token });
+      qc.invalidateQueries({ queryKey: ['status'] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const removeVs = useMutation({
+    mutationFn: (sid: string) => api.delete(`/api/server/virtualservers/${sid}`),
+    onSuccess: () => { toast.success(t('dash.vsDeleted')); setDeleteVs(null); qc.invalidateQueries({ queryKey: ['status'] }); },
     onError: (e) => toast.error(errorMessage(e)),
   });
 
@@ -169,7 +193,8 @@ export default function DashboardPage() {
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card title={t('dash.virtualServers')} className="lg:col-span-2" noPadding>
+        <Card title={t('dash.virtualServers')} className="lg:col-span-2" noPadding
+          actions={canControl && connected ? <Button size="sm" variant="ghost" icon={Plus} onClick={() => setCreateOpen(true)}>{t('dash.vsCreate')}</Button> : undefined}>
           {s.servers.length === 0 ? (
             <EmptyState icon={Server} title={t('dash.noVirtual')} description={connected ? t('dash.noVirtualHint') : t('dash.queryNotConnected')} />
           ) : (
@@ -190,7 +215,12 @@ export default function DashboardPage() {
                         <td className="text-right">
                           {v.status === 'online'
                             ? <Button size="sm" variant="danger" icon={Square} loading={vsAction.isPending} onClick={() => vsAction.mutate({ sid: v.id, action: 'stop' })}>{t('dash.vsStop')}</Button>
-                            : <Button size="sm" variant="success" icon={Play} loading={vsAction.isPending} onClick={() => vsAction.mutate({ sid: v.id, action: 'start' })}>{t('dash.vsStart')}</Button>}
+                            : <span className="inline-flex gap-1.5">
+                                <Button size="sm" variant="success" icon={Play} loading={vsAction.isPending} onClick={() => vsAction.mutate({ sid: v.id, action: 'start' })}>{t('dash.vsStart')}</Button>
+                                {String(cur?.virtualserverId ?? s.query.sid ?? '') !== v.id && (
+                                  <Button size="sm" variant="ghost" icon={Trash2} onClick={() => setDeleteVs({ id: v.id, name: v.name })} title={t('dash.vsDelete')} aria-label={t('dash.vsDelete')} />
+                                )}
+                              </span>}
                         </td>
                       )}
                     </tr>
@@ -236,6 +266,57 @@ export default function DashboardPage() {
             ? t('dash.confirmStart')
             : t('dash.confirmStop', { count: String(cur?.virtualserverClientsonline ?? 0), after: confirm === 'restart' ? t('dash.afterRestart') : t('dash.afterStop') })
         }
+      />
+
+      <ConfirmDialog
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onConfirm={() => createVs.mutate()}
+        loading={createVs.isPending}
+        title={t('dash.vsCreateTitle')}
+        tone="primary"
+        confirmLabel={t('dash.vsCreate')}
+        message={t('dash.vsCreateHint')}
+      >
+        <div className="space-y-3">
+          <label className="block text-sm">{t('common.name')}
+            <input className="input mt-1" value={newVs.name} maxLength={80} autoFocus onChange={(e) => setNewVs({ ...newVs, name: e.target.value })} />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block text-sm">{t('common.port')}
+              <input className="input mt-1" inputMode="numeric" placeholder={t('dash.vsPortAuto')} value={newVs.port} onChange={(e) => setNewVs({ ...newVs, port: e.target.value.replace(/\D/g, '') })} />
+            </label>
+            <label className="block text-sm">{t('dash.vsSlots')}
+              <input className="input mt-1" inputMode="numeric" value={newVs.maxclients} onChange={(e) => setNewVs({ ...newVs, maxclients: e.target.value.replace(/\D/g, '') })} />
+            </label>
+          </div>
+        </div>
+      </ConfirmDialog>
+
+      <Modal open={createdVs !== null} onClose={() => setCreatedVs(null)} title={t('dash.vsCreatedTitle')} size="md"
+        footer={<Button variant="primary" onClick={() => setCreatedVs(null)}>{t('dash.vsTokenDone')}</Button>}>
+        {createdVs && (
+          <div className="space-y-3 text-sm">
+            <p>{t('dash.vsCreatedText', { name: createdVs.name, port: createdVs.port })}</p>
+            <Alert tone="warning">{t('dash.vsTokenWarn')}</Alert>
+            <div className="flex items-center gap-2">
+              <code className="min-w-0 flex-1 break-all rounded bg-slate-900 px-2 py-1.5 font-mono text-xs text-slate-100">{createdVs.token}</code>
+              <Button size="sm" variant="ghost" icon={Copy} onClick={() => { void navigator.clipboard?.writeText(createdVs.token).then(() => toast.success(t('dash.vsTokenCopied'))); }}>{t('dash.vsTokenCopy')}</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={deleteVs !== null}
+        onClose={() => setDeleteVs(null)}
+        onConfirm={() => deleteVs && removeVs.mutate(deleteVs.id)}
+        loading={removeVs.isPending}
+        title={t('dash.vsDeleteTitle', { name: deleteVs?.name ?? '' })}
+        tone="danger"
+        confirmLabel={t('dash.vsDelete')}
+        requireText={deleteVs?.name}
+        message={t('dash.vsDeleteText', { name: deleteVs?.name ?? '' })}
       />
 
       <ConfirmDialog

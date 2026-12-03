@@ -91,8 +91,60 @@ router.post('/virtualservers/:sid/use', requireCap('settings.manage'), asyncHand
   if (from === sid) return res.json({ ok: true, sid, changed: false });
   // applyConfig ruft über den reconfigure-Hook (main.js) ts3.reconfigure() auf
   await applyConfig({ ts3: { query: { serverId: Number(sid), serverPort: Number(target.port) } } });
-  audit(req, 'virtualserver.use', { from, to: sid, name: target.name });
+  // Erst antworten, wenn die neue Verbindung wirklich auf dem Zielserver steht (fl3) – sonst zeigt die
+  // Oberfläche zwischenzeitlich einen leeren bzw. den alten Server an.
+  const ok = await ts3.waitForServer(sid, 15000);
+  audit(req, 'virtualserver.use', { from, to: sid, name: target.name, ok }, ok);
+  if (!ok) throw new HttpError(504, 'errors.switchTimeout', { reason: ts3.lastError || '' });
   res.json({ ok: true, sid, changed: true, name: target.name });
+}));
+
+/**
+ * Neuen virtuellen Server anlegen (fl3). Liefert den einmaligen Admin-Berechtigungsschlüssel (Token) zurück –
+ * er wird nirgends gespeichert und nicht protokolliert.
+ */
+router.post('/virtualservers', requireCap('server.control'), asyncHandler(async (req, res) => {
+  const name = String(req.body?.name ?? '').trim();
+  const port = req.body?.port === undefined || req.body?.port === '' || req.body?.port === null ? null : Number(req.body.port);
+  const slots = req.body?.maxclients === undefined || req.body?.maxclients === '' || req.body?.maxclients === null ? null : Number(req.body.maxclients);
+  if (!name || name.length > 80) throw new HttpError(400, 'errors.vsNameInvalid');
+  if (port !== null && !(Number.isInteger(port) && port >= 1 && port <= 65535)) throw new HttpError(400, 'errors.vsPortInvalid');
+  if (slots !== null && !(Number.isInteger(slots) && slots >= 1 && slots <= 1024)) throw new HttpError(400, 'errors.vsSlotsInvalid');
+  const props = { virtualserverName: name };
+  if (port !== null) props.virtualserverPort = port;
+  if (slots !== null) props.virtualserverMaxclients = slots;
+  let created;
+  try {
+    created = await ts3.get().serverCreate(props);
+  } catch (e) {
+    audit(req, 'virtualserver.create', { name, port, maxclients: slots, error: describeError(e) }, false);
+    throw new HttpError(400, 'errors.vsCreateFailed', { reason: describeError(e) });
+  }
+  const sid = String(created.server?.id ?? '');
+  audit(req, 'virtualserver.create', { sid, name, port: created.server?.port ?? port, maxclients: slots });
+  res.json({ ok: true, sid, name, port: created.server?.port ?? port, token: created.token });
+}));
+
+/**
+ * Virtuellen Server endgültig löschen (fl3). Nur gestoppte Server und nie den gerade ausgewählten –
+ * TS3 löscht dabei alle Kanäle, Gruppen, Rechte und Dateien des Servers.
+ */
+router.delete('/virtualservers/:sid', requireCap('server.control'), asyncHandler(async (req, res) => {
+  const { sid } = req.params;
+  if (!/^\d+$/.test(sid)) throw new HttpError(400, 'errors.invalidServerId');
+  if (String(ts3.sid) === sid) throw new HttpError(409, 'errors.vsDeleteCurrent');
+  const list = await ts3.get().serverList();
+  const target = list.find((v) => String(v.id) === sid);
+  if (!target) throw new HttpError(404, 'errors.invalidServerId');
+  if (target.status === 'online') throw new HttpError(409, 'errors.vsDeleteOnline');
+  try {
+    await ts3.get().serverDelete(sid);
+  } catch (e) {
+    audit(req, 'virtualserver.delete', { sid, name: target.name, error: describeError(e) }, false);
+    throw new HttpError(400, 'errors.vsDeleteFailed', { reason: describeError(e) });
+  }
+  audit(req, 'virtualserver.delete', { sid, name: target.name, port: target.port });
+  res.json({ ok: true, sid });
 }));
 
 router.post('/virtualservers/:sid/:action', requireCap('server.control'), asyncHandler(async (req, res) => {

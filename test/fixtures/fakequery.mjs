@@ -86,7 +86,7 @@ export function createState() {
     { msgid: 1, cluid: 'kQ3vH8sLxN2pT7wZaB5cR9dF1gY=', subject: 'Channel request', message: 'Hi! Could we get a second Gaming channel for the weekend event?', timestamp: now() - 2 * 86400, flag_read: 1 },
     { msgid: 2, cluid: 'bT5rN0kX3sQ8vL2wD7mA1pF6eJ4=', subject: 'Complaint about music bot', message: 'The music bot is way too loud in Talk again.', timestamp: now() - 5 * 3600, flag_read: 0 },
   ];
-  return { started, CHANNELS, CLIENTS, DB_ONLY, SERVER_GROUPS, CHANNEL_GROUPS, PERM_DEFS, perms, files, messages, nextMsgId: 3, snapshots: 0, fails: new Map(), quits: 0 };
+  return { started, CHANNELS, CLIENTS, DB_ONLY, SERVER_GROUPS, CHANNEL_GROUPS, PERM_DEFS, perms, files, messages, nextMsgId: 3, snapshots: 0, fails: new Map(), quits: 0, extraServers: [], nextSid: 3 };
 }
 
 function handle(line, sock, st, password) {
@@ -147,7 +147,24 @@ function handle(line, sock, st, password) {
       return OK;
     }
     case 'clientupdate': case 'servernotifyregister': case 'servernotifyunregister': case 'logout': return OK;
-    case 'serverlist': return rows([{ virtualserver_id: 1, virtualserver_port: 9987, virtualserver_status: 'online', virtualserver_clientsonline: 7, virtualserver_queryclientsonline: 1, virtualserver_maxclients: 64, virtualserver_uptime: now() - st.started, virtualserver_name: 'Example Community', virtualserver_autostart: 1, virtualserver_machine_id: '', virtualserver_unique_identifier: 'q7Kx2mZpL0vR9tN4hB8cD3fG1jW=' }, { virtualserver_id: 2, virtualserver_port: 9988, virtualserver_status: st.server2Online ? 'online' : 'offline', virtualserver_clientsonline: st.server2Online ? 3 : 0, virtualserver_queryclientsonline: 0, virtualserver_maxclients: 16, virtualserver_uptime: 0, virtualserver_name: 'Event server', virtualserver_autostart: 0, virtualserver_machine_id: '', virtualserver_unique_identifier: 'e2Vx9nZpL0vR9tN4hB8cD3fG1jQ=' }]);
+    case 'serverlist': return rows([{ virtualserver_id: 1, virtualserver_port: 9987, virtualserver_status: 'online', virtualserver_clientsonline: 7, virtualserver_queryclientsonline: 1, virtualserver_maxclients: 64, virtualserver_uptime: now() - st.started, virtualserver_name: 'Example Community', virtualserver_autostart: 1, virtualserver_machine_id: '', virtualserver_unique_identifier: 'q7Kx2mZpL0vR9tN4hB8cD3fG1jW=' }, { virtualserver_id: 2, virtualserver_port: 9988, virtualserver_status: st.server2Online ? 'online' : 'offline', virtualserver_clientsonline: st.server2Online ? 3 : 0, virtualserver_queryclientsonline: 0, virtualserver_maxclients: 16, virtualserver_uptime: 0, virtualserver_name: 'Event server', virtualserver_autostart: 0, virtualserver_machine_id: '', virtualserver_unique_identifier: 'e2Vx9nZpL0vR9tN4hB8cD3fG1jQ=' }, ...st.extraServers.map((v) => ({ virtualserver_id: v.id, virtualserver_port: v.port, virtualserver_status: v.online ? 'online' : 'offline', virtualserver_clientsonline: 0, virtualserver_queryclientsonline: 0, virtualserver_maxclients: v.slots, virtualserver_uptime: 0, virtualserver_name: v.name, virtualserver_autostart: 1, virtualserver_machine_id: '', virtualserver_unique_identifier: `x${v.id}=` }))]);
+    // fl3: virtuelle Server anlegen/löschen (zusätzliche Server ab ID 3)
+    case 'servercreate': {
+      const port = Number(args.virtualserver_port) || 9989 + st.extraServers.length;
+      if ([9987, 9988, ...st.extraServers.map((v) => v.port)].includes(port)) return err(1033, 'server port already in use');
+      const v = { id: st.nextSid++, port, name: args.virtualserver_name || 'Server', slots: Number(args.virtualserver_maxclients) || 32, online: true };
+      st.extraServers.push(v);
+      return `sid=${v.id} token=PRIVKEY${v.id}TOKEN virtualserver_port=${v.port}\n\r` + OK;
+    }
+    case 'serverstop': { const v = st.extraServers.find((x) => String(x.id) === String(args.sid)); if (v) v.online = false; return OK; }
+    case 'serverstart': { const v = st.extraServers.find((x) => String(x.id) === String(args.sid)); if (v) v.online = true; return OK; }
+    case 'serverdelete': {
+      const i = st.extraServers.findIndex((x) => String(x.id) === String(args.sid));
+      if (i < 0) return err(1024, 'invalid serverID');
+      if (st.extraServers[i].online) return err(1025, 'server is running');
+      st.extraServers.splice(i, 1);
+      return OK;
+    }
     case 'version': return 'version=3.13.8 build=1698322533 platform=Linux\n\r' + OK;
     case 'whoami': return `virtualserver_status=online virtualserver_id=${sock.fakeSid || 1} virtualserver_unique_identifier=q7Kx2mZpL0vR9tN4hB8cD3fG1jW= virtualserver_port=${sock.fakeSid === 2 ? 9988 : 9987} client_id=5 client_channel_id=1 client_nickname=Webinterface client_database_id=1 client_login_name=serveradmin client_unique_identifier=serveradmin client_origin_server_id=0\n\r` + OK;
     case 'serverinfo': return rows([serverInfo()]);
