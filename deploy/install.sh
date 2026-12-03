@@ -550,7 +550,7 @@ if [[ $MODE == install && $FIREWALL -eq 1 ]]; then
   elif [[ $HOST != 127.0.0.1 && $HOST != localhost ]]; then fw_ports=("$PORT/tcp"); fi
   if [[ ${#fw_ports[@]} -gt 0 ]]; then
     log "$(t step_firewall)"
-    if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "^Status: active"; then
+    if command -v ufw >/dev/null 2>&1 && grep -q "^Status: active" <<<"$(ufw status 2>/dev/null)"; then
       for fp in "${fw_ports[@]}"; do ufw allow "$fp" >/dev/null 2>&1 || true; done
       info "$(t fw_opened "${fw_ports[*]}" ufw)"
     elif command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then

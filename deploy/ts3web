@@ -134,7 +134,7 @@ case $CMD in
       sleep 3
     fi
     st=$(curl -fsS --max-time 5 "http://127.0.0.1:$(port)/api/auth/setup-status" 2>/dev/null || true)
-    if echo "$st" | grep -q '"needsSetup":false'; then
+    if grep -q '"needsSetup":false' <<<"$st"; then
       echo "Setup is already complete – no token needed. Sign in at http://<host>:$(port)/"
       exit 0
     fi
