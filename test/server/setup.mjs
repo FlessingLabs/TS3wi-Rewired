@@ -22,5 +22,10 @@ fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
 fs.mkdirSync(process.env.BACKUP_DIR, { recursive: true });
 
 afterAll(() => {
-  fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  // Späte Schreibzugriffe (z. B. Verlauf/Sampler) können das Löschen kurz stören – ein Rest im Temp-Verzeichnis ist kein Testfehler
+  try {
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch (e) {
+    console.warn(`[test] could not remove ${root}: ${e.code || e.message}`);
+  }
 });
