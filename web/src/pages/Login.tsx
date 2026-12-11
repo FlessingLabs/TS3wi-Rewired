@@ -1,7 +1,7 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router';
-import { ArrowLeft, Fingerprint, Headphones, LogIn, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Fingerprint, Headphones, KeySquare, LogIn, ShieldCheck } from 'lucide-react';
 import { isUserCancel, passkeysSupported, signInWithPasskey } from '../lib/webauthn';
 import { useAuth } from '../lib/auth';
 import { errorMessage } from '../api/client';
@@ -9,7 +9,7 @@ import { useT } from '../i18n';
 import { Button, Field, Alert } from '../components/ui';
 
 export default function LoginPage() {
-  const { login, loginMfa, applyLogin, passkeysAvailable } = useAuth();
+  const { login, loginMfa, applyLogin, passkeysAvailable, oidc } = useAuth();
   const { t } = useT();
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
@@ -21,6 +21,15 @@ export default function LoginPage() {
   const [passkeyStep, setPasskeyStep] = useState(false); // Konto hat Passkeys → im zweiten Schritt anbieten
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   const showPasskey = passkeysAvailable && passkeysSupported();
+
+  // Rückmeldung der OIDC-Rückleitung (?oidc_error=<Schlüssel>) einmal anzeigen und aus der Adresse entfernen
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const key = q.get('oidc_error');
+    if (!key) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    setError(/^[a-z]+\.[A-Za-z]+$/.test(key) ? t(key as Parameters<typeof t>[0]) : t('auth.oidcFailed'));
+  }, [t]);
 
   async function signInPasskey(mfaTicket?: string) {
     setError(null);
@@ -98,9 +107,10 @@ export default function LoginPage() {
         {error && <Alert tone="danger" compact>{error}</Alert>}
         <Button type="submit" variant="primary" className="w-full" loading={loading} icon={LogIn}>{t('auth.signIn')}</Button>
       </form>
-      {showPasskey && (
-        <div className="mt-4 border-t border-slate-800/60 pt-4">
-          <Button type="button" className="w-full" loading={passkeyBusy} icon={Fingerprint} onClick={() => signInPasskey()}>{t('auth.signInPasskey')}</Button>
+      {(showPasskey || oidc.available) && (
+        <div className="mt-4 space-y-2 border-t border-slate-800/60 pt-4">
+          {oidc.available && <Button type="button" className="w-full" icon={KeySquare} onClick={() => { window.location.href = '/api/auth/oidc/start'; }}>{t('auth.signInOidc', { label: oidc.label })}</Button>}
+          {showPasskey && <Button type="button" className="w-full" loading={passkeyBusy} icon={Fingerprint} onClick={() => signInPasskey()}>{t('auth.signInPasskey')}</Button>}
         </div>
       )}
     </AuthShell>

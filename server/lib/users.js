@@ -17,8 +17,8 @@ const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 12);
 
 export function sanitizeUser(u) {
   if (!u) return null;
-  const { passwordHash, tokenVersion, notifications, totp, passkeys, ...rest } = u;
-  return { ...rest, language: u.language || null, capabilities: capabilitiesOf(u), totpEnabled: Boolean(totp?.enabled), recoveryCodesLeft: totp?.enabled ? (totp.recoveryCodes || []).length : 0, passkeyCount: (passkeys || []).length };
+  const { passwordHash, tokenVersion, notifications, totp, passkeys, oidcSub, ...rest } = u;
+  return { ...rest, language: u.language || null, capabilities: capabilitiesOf(u), totpEnabled: Boolean(totp?.enabled), recoveryCodesLeft: totp?.enabled ? (totp.recoveryCodes || []).length : 0, passkeyCount: (passkeys || []).length, oidcLinked: Boolean(oidcSub) };
 }
 
 export const DEFAULT_USER_NOTIFICATIONS = {
@@ -313,6 +313,26 @@ export function findUserByCredential(credentialId) {
 }
 
 /** Zeitpunkt der letzten Anmeldung setzen (Passkey-Anmeldung läuft nicht über verifyLogin). */
+/* =========================== Anmeldung über OpenID Connect =========================== */
+
+/** Benutzer zur Kennung des Anbieters („<issuer>|<sub>“). */
+export function findUserByOidcSub(sub) {
+  return sub ? store.get().users.find((u) => u.oidcSub === sub) || null : null;
+}
+
+/** Verknüpfung setzen (sub) oder lösen (null). Eine Kennung gehört höchstens einem Benutzer. */
+export async function setOidcSub(id, sub) {
+  if (!getUser(id)) throw new HttpError(404, 'users.notFound');
+  const owner = findUserByOidcSub(sub);
+  if (sub && owner && owner.id !== id) throw new HttpError(409, 'auth.oidcTaken');
+  await store.update((d) => {
+    const u = d.users.find((x) => x.id === id);
+    if (sub) u.oidcSub = sub; else delete u.oidcSub;
+    u.updatedAt = new Date().toISOString();
+  });
+  return sanitizeUser(getUser(id));
+}
+
 export async function touchLogin(id) {
   await store.update((d) => {
     const u = d.users.find((x) => x.id === id);

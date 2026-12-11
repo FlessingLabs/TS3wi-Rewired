@@ -12,6 +12,7 @@ import { Badge, Button, Card, ErrorBox, Field, FullPageSpinner, KV, PageHeader }
 import { NotificationForm } from '../components/NotificationForm';
 import { TotpCard } from '../components/TotpCard';
 import { PasskeyCard } from '../components/PasskeyCard';
+import { OidcCard } from '../components/OidcCard';
 
 export default function AccountPage() {
   const { user, passwordMinLength } = useAuth();
@@ -60,6 +61,7 @@ export default function AccountPage() {
         </Card>
         <TotpCard />
         <PasskeyCard />
+        <OidcCard />
       </div>
       <h2 className="mb-3 mt-8 flex items-center gap-2 text-lg font-semibold text-slate-50"><Bell className="h-5 w-5 text-indigo-400" /> {t('account.myNotifications')}</h2>
       <p className="mb-4 text-sm text-slate-400">{t('account.notificationsIntro')}</p>

@@ -236,6 +236,16 @@ export const config = {
     windowMs: (envInt('LOGIN_RATE_WINDOW_MIN') ?? 15) * 60 * 1000,
     max: envInt('LOGIN_RATE_MAX') ?? 10,
   },
+  // Anmeldung über OpenID Connect (z. B. Authentik, Keycloak) – nur per Umgebung, aus ohne OIDC_ISSUER.
+  // Rückleitungsadresse: OIDC_REDIRECT_URI oder <PUBLIC_URL>/api/auth/oidc/callback (siehe lib/oidc.js).
+  oidc: {
+    issuer: env('OIDC_ISSUER') || '',
+    clientId: env('OIDC_CLIENT_ID') || '',
+    clientSecret: env('OIDC_CLIENT_SECRET') || '',
+    redirectUri: env('OIDC_REDIRECT_URI') || '',
+    label: env('OIDC_LABEL') || 'SSO',
+    scopes: env('OIDC_SCOPES') || 'openid profile',
+  },
   // Schichtwerte (werden von assign() gefüllt)
   publicUrl: '',
   trustProxy: false,

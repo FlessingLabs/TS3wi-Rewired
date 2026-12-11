@@ -14,6 +14,7 @@ export interface User {
   totpEnabled?: boolean;
   recoveryCodesLeft?: number;
   passkeyCount?: number;
+  oidcLinked?: boolean;
 }
 
 export interface PasskeyInfo { id: string; name: string; createdAt: string; lastUsedAt: string | null; deviceType: 'singleDevice' | 'multiDevice'; backedUp: boolean; transports: string[] }
@@ -28,6 +29,7 @@ export interface SetupStatus {
   version: string;
   passwordPolicy?: { minLength: number; maxLength: number };
   passkeys?: { available: boolean; reason: 'insecure' | 'ipHost' | null };
+  oidc?: { available: boolean; label: string | null };
 }
 
 export interface CapabilityGroup {

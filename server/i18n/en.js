@@ -441,4 +441,12 @@ export default {
   'auth.passkeyLimit': 'At most {max} passkeys per account',
   'auth.passkeyInsecure': 'Passkeys require HTTPS (or localhost)',
   'auth.passkeyIpHost': 'Passkeys do not work via an IP address – open the webinterface through a hostname',
+  // 1.10.0: Anmeldung über OpenID Connect
+  'auth.oidcInvalid': 'The sign-in has expired or is invalid – please try again',
+  'auth.oidcDenied': 'The sign-in at the provider was cancelled or not allowed',
+  'auth.oidcFailed': 'The sign-in could not be completed – please try again',
+  'auth.oidcUnavailable': 'The sign-in service is currently unavailable',
+  'auth.oidcNotLinked': 'No user is linked to this provider account. Sign in normally once and link it under “My account”.',
+  'auth.oidcLoginFirst': 'Please sign in normally before linking',
+  'auth.oidcTaken': 'This provider account is already linked to another user',
 };

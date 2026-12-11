@@ -1865,6 +1865,24 @@ const de = {
   'ts3dir.readOnly': 'TeamSpeak-Verzeichnis nur lesend eingebunden: Backups funktionieren, Wiederherstellen und Updates laufen über dein Panel.',
   'ts3dir.restoreDisabled': 'Verzeichnis nur lesend – Wiederherstellen über das Panel',
   'ts3dir.readOnlyUpdate': 'Das TeamSpeak-Verzeichnis ist nur lesend eingebunden – TeamSpeak-Updates werden übersprungen (Update über das Panel).',
+  // 1.10.0: Anmeldung über OpenID Connect
+  'auth.oidcInvalid': 'Die Anmeldung ist abgelaufen oder ungültig – bitte erneut versuchen',
+  'auth.oidcDenied': 'Die Anmeldung beim Anbieter wurde abgebrochen oder nicht erlaubt',
+  'auth.oidcFailed': 'Die Anmeldung konnte nicht abgeschlossen werden – bitte erneut versuchen',
+  'auth.oidcUnavailable': 'Der Anmeldedienst ist gerade nicht erreichbar',
+  'auth.oidcNotLinked': 'Mit diesem Konto des Anbieters ist kein Benutzer verknüpft. Einmal normal anmelden und unter „Mein Konto“ verknüpfen.',
+  'auth.oidcLoginFirst': 'Zum Verknüpfen bitte zuerst normal anmelden',
+  'auth.oidcTaken': 'Dieses Konto des Anbieters ist bereits mit einem anderen Benutzer verknüpft',
+  'auth.signInOidc': 'Mit {label} anmelden',
+  'account.oidc.title': 'Anmeldung über {label}',
+  'account.oidc.intro': 'Verknüpfe dein Konto mit {label}. Danach meldest du dich auf der Anmeldeseite mit einem Klick an – Passwort und zweiter Faktor werden dann bei {label} geprüft. Die normale Anmeldung bleibt möglich.',
+  'account.oidc.linked': 'Verknüpft',
+  'account.oidc.notLinked': 'Nicht verknüpft',
+  'account.oidc.link': 'Mit {label} verknüpfen',
+  'account.oidc.unlink': 'Verknüpfung lösen',
+  'account.oidc.unlinkConfirm': 'Verknüpfung mit {label} wirklich lösen?',
+  'account.oidc.linkedToast': 'Konto ist jetzt mit {label} verknüpft',
+  'account.oidc.unlinkedToast': 'Verknüpfung gelöst',
 } as const;
 
 export default de;

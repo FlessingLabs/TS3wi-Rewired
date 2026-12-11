@@ -22,6 +22,8 @@ interface AuthState {
   passwordMinLength: number;
   /** Passkeys auf diesem Host möglich (HTTPS/localhost, kein IP-Aufruf)? */
   passkeysAvailable: boolean;
+  /** Anmeldung über OpenID Connect eingerichtet? label = Name des Anbieters für Knöpfe. */
+  oidc: { available: boolean; label: string };
   /** Persönliche Sprache setzen (null = Systemstandard). */
   setLanguage: (language: Locale | null) => Promise<void>;
   logout: () => Promise<void>;
@@ -38,6 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState('');
   const [passwordMinLength, setPasswordMinLength] = useState(10);
   const [passkeysAvailable, setPasskeysAvailable] = useState(false);
+  const [oidc, setOidc] = useState<{ available: boolean; label: string }>({ available: false, label: '' });
 
   const refresh = useCallback(async () => {
     try {
@@ -48,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setVersion(status.version || '');
       if (status.passwordPolicy?.minLength) setPasswordMinLength(status.passwordPolicy.minLength);
       setPasskeysAvailable(Boolean(status.passkeys?.available));
+      setOidc({ available: Boolean(status.oidc?.available), label: status.oidc?.label || 'SSO' });
       // Vor der Anmeldung: zuletzt genutzte Sprache, sonst Browsersprache, sonst Systemstandard
       if (!storedLocale()) setLocale(browserLocale() ?? sys);
       if (status.needsSetup) {
@@ -111,11 +115,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       applyLogin: finishLogin,
       passwordMinLength,
       passkeysAvailable,
+      oidc,
       setLanguage,
       logout,
       refresh,
     }),
-    [user, loading, needsSetup, systemLanguage, version, passwordMinLength, passkeysAvailable, login, loginMfa, finishLogin, setLanguage, logout, refresh],
+    [user, loading, needsSetup, systemLanguage, version, passwordMinLength, passkeysAvailable, oidc, login, loginMfa, finishLogin, setLanguage, logout, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

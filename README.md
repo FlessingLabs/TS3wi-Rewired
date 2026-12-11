@@ -195,7 +195,7 @@ Three layers, highest priority first:
 2. **`.env`** – see [`.env.example`](.env.example). Only needed for the web server itself; TeamSpeak values can also live here (existing installations keep working). Settings → Connection shows where each value comes from and can migrate `.env` values into `config.json`.
 3. Built-in defaults.
 
-Env-only (need a restart): `HOST`, `PORT`, `JWT_SECRET`, `SESSION_HOURS`, `LOGIN_RATE_MAX`, `LOGIN_RATE_WINDOW_MIN`, `DATA_DIR`, `UI_LANGUAGE` (initial language).
+Env-only (need a restart): `HOST`, `PORT`, `JWT_SECRET`, `SESSION_HOURS`, `LOGIN_RATE_MAX`, `LOGIN_RATE_WINDOW_MIN`, `DATA_DIR`, `UI_LANGUAGE` (initial language), `OIDC_*`.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -205,6 +205,8 @@ Env-only (need a restart): `HOST`, `PORT`, `JWT_SECRET`, `SESSION_HOURS`, `LOGIN
 | `JWT_SECRET` | *(random)* | Session secret – **set it**, otherwise sessions expire on every restart |
 | `SESSION_HOURS` | `12` | Session lifetime |
 | `LOGIN_RATE_MAX` / `LOGIN_RATE_WINDOW_MIN` | `10` / `15` | Login rate limit |
+| `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | – | Optional sign-in via OpenID Connect (Authentik, Keycloak …), see [Security](#security) |
+| `OIDC_REDIRECT_URI` / `OIDC_LABEL` / `OIDC_SCOPES` | `<PUBLIC_URL>/api/auth/oidc/callback` / `SSO` / `openid profile` | Callback, button label, scopes |
 | `DATA_DIR` / `BACKUP_DIR` | `data` / `backups` | Data and backup directories |
 | `UI_LANGUAGE` | `en` | Initial system language (`de`/`en`) until set in the wizard |
 | `TS3_DIR` | – | TS3 installation directory |
@@ -346,6 +348,7 @@ docker run -d --name ts3-webinterface --network host \
 - Passwords with bcrypt (cost 12) and one policy everywhere (≥ 10 characters, not the username, no common passwords); sessions as `httpOnly` cookies (`SameSite=Strict`, `Secure` behind HTTPS), tokens are invalidated on password/role changes.
 - Optional **second factor (TOTP)** per user with one-time recovery codes; administrators can reset it. Recommended for every admin account that is reachable from the internet.
 - **Passkeys** (WebAuthn): phishing-resistant sign-in without a password, or as replacement for the TOTP step. Requires HTTPS and a hostname (not an IP address); password and recovery codes stay as fallback.
+- Optional **sign-in via OpenID Connect** (Authentik, Keycloak, …): create a *confidential* client with the authorization code flow and the callback `<PUBLIC_URL>/api/auth/oidc/callback`, then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (and `OIDC_LABEL`). No accounts are created: each user signs in normally once and links the account under **My account**; afterwards the sign-in page offers *Sign in with …*. Code flow with PKCE, `state` bound to a cookie and `nonce`. A user signing in this way skips the local second factor – run the provider with mandatory MFA. Password sign-in stays available.
 - CSRF protection via `X-Requested-With` header + SameSite cookie, login rate limit, Helmet/CSP.
 - Monitoring: `GET /api/health` returns `status: ok | degraded`; with `?strict=1` a disconnected ServerQuery yields HTTP 503.
 - Setup wizard protected by a one-time token; secrets only in `.env` and `data/config.json` (0600), never in the audit log or API responses.

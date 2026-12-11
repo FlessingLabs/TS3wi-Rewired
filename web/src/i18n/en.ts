@@ -1864,6 +1864,24 @@ const en: Record<keyof typeof de, string> = {
   'ts3dir.readOnly': 'TeamSpeak directory mounted read-only: backups work, restores and updates go through your panel.',
   'ts3dir.restoreDisabled': 'Directory is read-only – restore through your panel',
   'ts3dir.readOnlyUpdate': 'The TeamSpeak directory is mounted read-only – TeamSpeak updates are skipped (update through your panel).',
+  // 1.10.0: Anmeldung über OpenID Connect
+  'auth.oidcInvalid': 'The sign-in has expired or is invalid – please try again',
+  'auth.oidcDenied': 'The sign-in at the provider was cancelled or not allowed',
+  'auth.oidcFailed': 'The sign-in could not be completed – please try again',
+  'auth.oidcUnavailable': 'The sign-in service is currently unavailable',
+  'auth.oidcNotLinked': 'No user is linked to this provider account. Sign in normally once and link it under “My account”.',
+  'auth.oidcLoginFirst': 'Please sign in normally before linking',
+  'auth.oidcTaken': 'This provider account is already linked to another user',
+  'auth.signInOidc': 'Sign in with {label}',
+  'account.oidc.title': 'Sign-in via {label}',
+  'account.oidc.intro': 'Link your account with {label}. Afterwards you sign in with one click on the sign-in page – password and second factor are then checked by {label}. Normal sign-in stays available.',
+  'account.oidc.linked': 'Linked',
+  'account.oidc.notLinked': 'Not linked',
+  'account.oidc.link': 'Link with {label}',
+  'account.oidc.unlink': 'Unlink',
+  'account.oidc.unlinkConfirm': 'Really unlink {label}?',
+  'account.oidc.linkedToast': 'Your account is now linked with {label}',
+  'account.oidc.unlinkedToast': 'Unlinked',
 };
 
 export default en;

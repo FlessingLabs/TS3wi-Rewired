@@ -5,6 +5,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.10.0] – 2026-12-11
+
+### Added
+- **Sign-in via OpenID Connect** (Authentik, Keycloak, …), optional and configured only via `OIDC_ISSUER`, `OIDC_CLIENT_ID`,
+  `OIDC_CLIENT_SECRET` (`OIDC_LABEL`, `OIDC_REDIRECT_URI`, `OIDC_SCOPES`). Authorization code flow with PKCE (S256), `state`
+  bound to a cookie and `nonce`; no new dependency. No accounts are created – users link their account once under
+  **My account** and then use *Sign in with …* on the sign-in page. Password sign-in, TOTP and passkeys stay unchanged.
+
 ## [1.9.0] – 2026-12-03
 
 First release of **TS3wi Rewired** – an independent continuation of

@@ -195,7 +195,7 @@ Drei Schichten, höchste Priorität zuerst:
 2. **`.env`** – siehe [`.env.example`](.env.example). Nur für den Webserver selbst nötig; TeamSpeak-Werte können ebenfalls hier stehen (bestehende Installationen laufen weiter). Einstellungen → Verbindung zeigt die Herkunft jedes Werts und kann `.env`-Werte nach `config.json` übernehmen.
 3. Eingebaute Standardwerte.
 
-Nur per `.env` (Neustart nötig): `HOST`, `PORT`, `JWT_SECRET`, `SESSION_HOURS`, `LOGIN_RATE_MAX`, `LOGIN_RATE_WINDOW_MIN`, `DATA_DIR`, `UI_LANGUAGE` (Startsprache).
+Nur per `.env` (Neustart nötig): `HOST`, `PORT`, `JWT_SECRET`, `SESSION_HOURS`, `LOGIN_RATE_MAX`, `LOGIN_RATE_WINDOW_MIN`, `DATA_DIR`, `UI_LANGUAGE` (Startsprache), `OIDC_*`.
 
 | Variable | Standard | Beschreibung |
 |---|---|---|
@@ -205,6 +205,8 @@ Nur per `.env` (Neustart nötig): `HOST`, `PORT`, `JWT_SECRET`, `SESSION_HOURS`,
 | `JWT_SECRET` | *(zufällig)* | Sitzungsschlüssel – **setzen**, sonst verfallen Sitzungen bei jedem Neustart |
 | `SESSION_HOURS` | `12` | Sitzungsdauer |
 | `LOGIN_RATE_MAX` / `LOGIN_RATE_WINDOW_MIN` | `10` / `15` | Login-Rate-Limit |
+| `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | – | Optionale Anmeldung über OpenID Connect (Authentik, Keycloak …), siehe [Sicherheit](#sicherheit) |
+| `OIDC_REDIRECT_URI` / `OIDC_LABEL` / `OIDC_SCOPES` | `<PUBLIC_URL>/api/auth/oidc/callback` / `SSO` / `openid profile` | Rückleitung, Knopfbeschriftung, Scopes |
 | `DATA_DIR` / `BACKUP_DIR` | `data` / `backups` | Datenhaltung und Backup-Ablage |
 | `UI_LANGUAGE` | `en` | Systemsprache (`de`/`en`), bis sie im Assistenten gesetzt wird |
 | `TS3_DIR` | – | TS3-Installationsverzeichnis |
@@ -317,6 +319,7 @@ Die Adresse des Containers in `query_ip_allowlist.txt` auf dem TeamSpeak-Host ei
 - Passwörter mit bcrypt (Cost 12) und einer Regel für alle Wege (≥ 10 Zeichen, nicht der Benutzername, keine Allerweltspasswörter); Sitzungen als `httpOnly`-Cookie (`SameSite=Strict`, `Secure` hinter HTTPS), Token verfallen bei Passwort-/Rollenänderung.
 - Optionaler **zweiter Faktor (TOTP)** je Benutzer mit einmaligen Wiederherstellungscodes; Administratoren können ihn zurücksetzen. Empfohlen für jedes aus dem Internet erreichbare Admin-Konto.
 - **Passkeys** (WebAuthn): phishing-sichere Anmeldung ohne Passwort oder als Ersatz für den TOTP-Schritt. Braucht HTTPS und einen Hostnamen (keine IP-Adresse); Passwort und Wiederherstellungscodes bleiben als Rückfallebene.
+- Optionale **Anmeldung über OpenID Connect** (Authentik, Keycloak, …): beim Anbieter einen *vertraulichen* Client mit Authorization-Code-Flow und der Rückleitung `<PUBLIC_URL>/api/auth/oidc/callback` anlegen, dann `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (und `OIDC_LABEL`) setzen. Es werden keine Konten angelegt: Jede Person meldet sich einmal normal an und verknüpft das Konto unter **Mein Konto**; danach bietet die Anmeldeseite *Mit … anmelden*. Code-Flow mit PKCE, an ein Cookie gebundenem `state` und `nonce`. Wer so kommt, überspringt den lokalen zweiten Faktor – den Anbieter deshalb mit Pflicht-2FA betreiben. Die Anmeldung mit Passwort bleibt möglich.
 - CSRF-Schutz über `X-Requested-With`-Header + SameSite-Cookie, Login-Rate-Limit, Helmet/CSP.
 - Überwachung: `GET /api/health` liefert `status: ok | degraded`; mit `?strict=1` ergibt eine getrennte ServerQuery HTTP 503.
 - Einrichtungsassistent durch einmaliges Token geschützt; Geheimnisse nur in `.env` und `data/config.json` (0600), nie im Audit-Log oder in API-Antworten.

@@ -441,4 +441,12 @@ export default {
   'auth.passkeyLimit': 'Höchstens {max} Passkeys je Konto',
   'auth.passkeyInsecure': 'Passkeys brauchen HTTPS (oder localhost)',
   'auth.passkeyIpHost': 'Passkeys funktionieren nicht über eine IP-Adresse – das Webinterface muss über einen Hostnamen aufgerufen werden',
+  // 1.10.0: Anmeldung über OpenID Connect
+  'auth.oidcInvalid': 'Die Anmeldung ist abgelaufen oder ungültig – bitte erneut versuchen',
+  'auth.oidcDenied': 'Die Anmeldung beim Anbieter wurde abgebrochen oder nicht erlaubt',
+  'auth.oidcFailed': 'Die Anmeldung konnte nicht abgeschlossen werden – bitte erneut versuchen',
+  'auth.oidcUnavailable': 'Der Anmeldedienst ist gerade nicht erreichbar',
+  'auth.oidcNotLinked': 'Mit diesem Konto des Anbieters ist kein Benutzer verknüpft. Einmal normal anmelden und unter „Mein Konto“ verknüpfen.',
+  'auth.oidcLoginFirst': 'Zum Verknüpfen bitte zuerst normal anmelden',
+  'auth.oidcTaken': 'Dieses Konto des Anbieters ist bereits mit einem anderen Benutzer verknüpft',
 };

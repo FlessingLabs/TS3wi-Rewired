@@ -10,6 +10,8 @@ import { hasUsers, verifyLogin, sanitizeUser, getUser, setPassword, getUserNotif
 import { passwordPolicy } from '../lib/passwords.js';
 import { listPasskeys, removePasskey, renamePasskey, listPasskeysRaw, touchLogin } from '../lib/users.js';
 import { relyingParty, beginRegistration, finishRegistration, beginAuthentication, finishAuthentication } from '../lib/passkeys.js';
+import { oidcEnabled, oidcPublic, beginOidc, finishOidc, callbackOrigin } from '../lib/oidc.js';
+import { findUserByOidcSub, setOidcSub } from '../lib/users.js';
 import { getSettings } from '../lib/settings.js';
 import { isLocale } from '../i18n/index.js';
 import { resolveLocale, systemLocale, userLocale } from '../lib/locale.js';
@@ -51,7 +53,7 @@ const credentials = z.object({
 
 router.get('/setup-status', (req, res) => {
   const rp = relyingParty(req);
-  res.json({ needsSetup: needsSetup(), hasUsers: hasUsers(), language: systemLocale(), version: appVersion(), passwordPolicy: passwordPolicy(), passkeys: { available: rp.available, reason: rp.reason } });
+  res.json({ needsSetup: needsSetup(), hasUsers: hasUsers(), language: systemLocale(), version: appVersion(), passwordPolicy: passwordPolicy(), passkeys: { available: rp.available, reason: rp.reason }, oidc: oidcPublic() });
 });
 
 
@@ -93,6 +95,76 @@ router.post('/login/mfa', mfaLimiter, asyncHandler(async (req, res) => {
   issueSession(req, res, user);
   audit(req, 'auth.login', { mfa: how });
   res.json({ user: sanitizeUser(user), mfa: how, recoveryCodesLeft: totpStatus(user.id).recoveryCodesLeft });
+}));
+
+/* ---- Anmeldung über OpenID Connect (lib/oidc.js) ----
+   Browser-Navigation statt fetch: Antworten sind Weiterleitungen, Fehler landen als ?oidc_error=<Schlüssel>
+   auf /login bzw. /account. */
+const oidcBack = (res, path, params) => res.redirect(302, `${path}?${new URLSearchParams(params).toString()}`);
+
+router.get('/oidc/start', loginLimiter, asyncHandler(async (req, res) => {
+  if (!oidcEnabled()) throw new HttpError(404, 'errors.notFound');
+  const link = req.query.link === '1';
+  // Start und Rückleitung müssen auf derselben Adresse laufen, sonst fehlt das Bindungs-Cookie
+  const origin = callbackOrigin();
+  if (origin && `${req.protocol}://${req.get('host')}` !== origin) {
+    return res.redirect(302, `${origin}/api/auth/oidc/start${link ? '?link=1' : ''}`);
+  }
+  let linkUserId = null;
+  if (link) {
+    const ok = await new Promise((resolve) => requireAuth(req, res, (err) => resolve(!err)));
+    if (!ok) return oidcBack(res, '/login', { oidc_error: 'auth.oidcLoginFirst' });
+    linkUserId = req.user.id;
+  }
+  try {
+    res.redirect(302, await beginOidc(req, res, { linkUserId }));
+  } catch (e) {
+    audit({ ip: req.ip, user: { username: req.user?.username || '?' } }, 'auth.oidc', { reason: 'provider-unreachable', error: e.message }, false);
+    oidcBack(res, link ? '/account' : '/login', { oidc_error: e instanceof HttpError ? e.key : 'auth.oidcUnavailable' });
+  }
+}));
+
+router.get('/oidc/callback', loginLimiter, asyncHandler(async (req, res) => {
+  if (!oidcEnabled()) throw new HttpError(404, 'errors.notFound');
+  let r;
+  try {
+    r = await finishOidc(req, res);
+  } catch (e) {
+    audit({ ip: req.ip, user: { username: '?' } }, 'auth.oidc', { reason: e.key || 'error', error: e.detail || e.message }, false);
+    return oidcBack(res, '/login', { oidc_error: e.key || 'auth.oidcFailed' });
+  }
+  if (r.linkUserId) {
+    const user = getUser(r.linkUserId);
+    if (!user || !user.active) return oidcBack(res, '/login', { oidc_error: 'auth.oidcLoginFirst' });
+    try {
+      await setOidcSub(user.id, r.sub);
+    } catch (e) {
+      return oidcBack(res, '/account', { oidc_error: e.key || 'auth.oidcFailed' });
+    }
+    audit({ ip: req.ip, user }, 'auth.oidc-link', { name: r.name });
+    return oidcBack(res, '/account', { oidc: 'linked' });
+  }
+  const user = findUserByOidcSub(r.sub);
+  if (!user) {
+    audit({ ip: req.ip, user: { username: r.name || '?' } }, 'auth.login', { reason: 'oidc-not-linked' }, false);
+    return oidcBack(res, '/login', { oidc_error: 'auth.oidcNotLinked' });
+  }
+  if (!user.active) {
+    audit({ ip: req.ip, user }, 'auth.login', { reason: 'disabled', oidc: true }, false);
+    return oidcBack(res, '/login', { oidc_error: 'users.disabled' });
+  }
+  // Der Anbieter hat die Person geprüft (inkl. seines zweiten Faktors) → kein zweiter Schritt hier
+  await touchLogin(user.id);
+  req.user = user;
+  issueSession(req, res, user);
+  audit(req, 'auth.login', { oidc: r.name || true });
+  res.redirect(302, '/');
+}));
+
+router.post('/oidc/unlink', requireAuth, asyncHandler(async (req, res) => {
+  const user = await setOidcSub(req.user.id, null);
+  audit(req, 'auth.oidc-unlink', {});
+  res.json({ ok: true, user });
 }));
 
 router.post('/logout', requireAuth, (req, res) => {
